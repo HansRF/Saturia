@@ -1,0 +1,6 @@
+{
+  "name": "SATURIA",
+  "description": "Satu Platform, Kemungkinan Tanpa Batas — Ekosistem terpadu untuk produktivitas, manajemen bisnis, keuangan, inventaris, marketplace sosial, dan kolaborasi komunitas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
