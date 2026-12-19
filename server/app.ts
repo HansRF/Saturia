@@ -1,0 +1,22 @@
+import express, { type Express } from 'express';
+import { registerApiRoutes } from './routes.ts';
+
+/**
+ * Membuat aplikasi Express (hanya REST API). Dipakai bersama oleh:
+ *  - server.ts            (dev lokal / hosting biasa, ditambah Vite atau file statis)
+ *  - server/vercel-entry  (Vercel Function)
+ */
+export function createApp(): Express {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '2mb' }));
+
+  registerApiRoutes(app);
+
+  // Semua rute /api yang tidak dikenal -> 404 JSON.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Rute API tidak ditemukan.' });
+  });
+
+  return app;
+}
