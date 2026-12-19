@@ -1,4 +1,4 @@
 # Project Contributors
 
-- Muhammad Raihan Fadhilah
-- Fachyi Pratama Putra
+- Muhammad Raihan Fadhilah — Author
+- Fachyi Pratama Putra — Co-author
