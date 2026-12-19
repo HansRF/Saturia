@@ -1,11 +1,6 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import type { SaturiaDatabase } from './types.ts';
-
-const DATA_DIR = path.resolve(process.cwd(), '.data');
-const STORE_PATH = path.join(DATA_DIR, 'saturia-store.json');
-
+import { dbImportAll, dbIsEmpty, dbMutate, dbPurgeExpired, dbRead, initDb } from './db.ts';
 function makeScryptPair(password: string): { hash: string; salt: string } {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -882,44 +877,34 @@ function createInitialSeed(): SaturiaDatabase {
   };
 }
 
-let cachedDb: SaturiaDatabase | null = null;
-let writeQueue: Promise<unknown> = Promise.resolve();
 
-async function ensureStoreLoaded(): Promise<SaturiaDatabase> {
-  if (cachedDb) return cachedDb;
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  try {
-    const raw = await fs.readFile(STORE_PATH, 'utf8');
-    cachedDb = JSON.parse(raw) as SaturiaDatabase;
-    return cachedDb;
-  } catch {
-    const seed = createInitialSeed();
-    const tmpPath = `${STORE_PATH}.tmp`;
-    await fs.writeFile(tmpPath, JSON.stringify(seed, null, 2), 'utf8');
-    await fs.rename(tmpPath, STORE_PATH);
-    cachedDb = seed;
-    return seed;
-  }
-}
+/** Membuat data demo (akun demo@saturia.io dst). Hanya dipakai bila SEED_DEMO_DATA=true atau `npm run db:seed`. */
+export { createInitialSeed };
 
 export async function readStore(): Promise<SaturiaDatabase> {
-  return ensureStoreLoaded();
+  return dbRead();
 }
 
 export async function mutateStore<T>(mutator: (db: SaturiaDatabase) => T | Promise<T>): Promise<T> {
-  const run = writeQueue.then(async () => {
-    const current = await ensureStoreLoaded();
-    const draft = structuredClone(current);
-    const result = await mutator(draft);
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const tmpPath = `${STORE_PATH}.tmp`;
-    await fs.writeFile(tmpPath, JSON.stringify(draft, null, 2), 'utf8');
-    await fs.rename(tmpPath, STORE_PATH);
-    cachedDb = draft;
-    return result;
-  });
-  writeQueue = run.catch(() => {});
-  return run;
+  return dbMutate(mutator);
+}
+
+/**
+ * Dipanggil sekali saat server start: konek ke PostgreSQL, jalankan migrasi skema,
+ * (opsional) isi data demo bila database masih kosong, dan jadwalkan pembersihan sesi kedaluwarsa.
+ */
+export async function initStore(): Promise<void> {
+  await initDb();
+  const wantSeed = process.env.SEED_DEMO_DATA?.trim().toLowerCase() === 'true';
+  if (wantSeed && (await dbIsEmpty())) {
+    await dbImportAll(createInitialSeed());
+    console.log('[db] Database kosong: data demo dimasukkan (SEED_DEMO_DATA=true).');
+  }
+  await dbPurgeExpired().catch((err) => console.error('[db] Gagal membersihkan sesi kedaluwarsa:', err.message));
+  const timer = setInterval(() => {
+    dbPurgeExpired().catch((err) => console.error('[db] Gagal membersihkan sesi kedaluwarsa:', err.message));
+  }, 60 * 60 * 1000);
+  timer.unref();
 }
 
 export function makeId(prefix: string): string {

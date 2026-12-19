@@ -27,20 +27,6 @@
       "plan": "business",
       "status": "active",
       "createdAt": "2026-10-03T09:00:00.000Z"
-    },
-    {
-      "id": "adm_e797ea5de6fb",
-      "fullName": "2r23r",
-      "email": "raihanfadhilah293@gmail.com",
-      "passwordHash": "6ecc4208b15c8d60d9963939e0573d9b1ed115a5c9d4307b3a85d0f6496773c8cbc94e2877c8b5a376cb9fc426e1d0501d89d0d5c53429c44a9f076ae046e4d3",
-      "passwordSalt": "97a762ff5edf77720d2bed97a79eed4f",
-      "platformRole": "super_admin",
-      "emailVerified": true,
-      "onboardingCompleted": true,
-      "primaryPurpose": "Administrasi Platform",
-      "plan": "enterprise",
-      "status": "active",
-      "createdAt": "2026-12-17T11:10:06.337Z"
     }
   ],
   "profiles": [
@@ -63,16 +49,6 @@
       "avatarUrl": "",
       "timezone": "Asia/Jakarta",
       "updatedAt": "2026-12-16T17:15:32.275Z"
-    },
-    {
-      "userId": "adm_e797ea5de6fb",
-      "headline": "Super Admin Platform SATURIA",
-      "bio": "Tata kelola sistem, verifikasi, dan moderasi.",
-      "phone": "",
-      "location": "Global",
-      "avatarUrl": "",
-      "timezone": "Asia/Jakarta",
-      "updatedAt": "2026-12-17T11:10:06.337Z"
     }
   ],
   "sessions": [
@@ -82,13 +58,6 @@
       "rememberMe": false,
       "expiresAt": "2026-12-17T05:15:32.594Z",
       "createdAt": "2026-12-16T17:15:32.594Z"
-    },
-    {
-      "token": "ed4d8b4d7b6c61cdeca59c5d3fcbb766e015020f4ae4b582ccf1c890cf0f9bc5",
-      "userId": "usr_demo_01",
-      "rememberMe": false,
-      "expiresAt": "2026-12-17T23:11:25.117Z",
-      "createdAt": "2026-12-17T11:11:25.117Z"
     }
   ],
   "verificationTokens": [],
@@ -145,32 +114,6 @@
       "verificationStatus": "verified",
       "status": "active",
       "createdAt": "2026-10-08T11:00:00.000Z"
-    },
-    {
-      "id": "ws_00cff8b630c2",
-      "name": "Operasional Platform",
-      "slug": "platform-ops-30c2",
-      "type": "organization",
-      "description": "Workspace tata kelola platform, operasional, dan administrasi.",
-      "currency": "USD",
-      "industry": "Tata Kelola Platform",
-      "ownerId": "adm_e797ea5de6fb",
-      "verificationStatus": "verified",
-      "status": "active",
-      "createdAt": "2026-12-17T11:10:06.337Z"
-    },
-    {
-      "id": "ws_b75756b5c7e6",
-      "name": "CVStudio",
-      "slug": "cvstudio-c7e6",
-      "type": "personal",
-      "description": "",
-      "currency": "IDR",
-      "industry": "Ritel & Layanan",
-      "ownerId": "adm_e797ea5de6fb",
-      "verificationStatus": "unverified",
-      "status": "active",
-      "createdAt": "2026-12-17T11:10:50.808Z"
     }
   ],
   "workspaceMembers": [
@@ -226,21 +169,6 @@
       "userId": "usr_demo_02",
       "role": "member",
       "joinedAt": "2026-10-09T11:00:00.000Z"
-    },
-    {
-      "id": "mem_045cabc2a94f",
-      "workspaceId": "ws_00cff8b630c2",
-      "userId": "adm_e797ea5de6fb",
-      "role": "owner",
-      "department": "Administrasi",
-      "joinedAt": "2026-12-17T11:10:06.337Z"
-    },
-    {
-      "id": "wm_a24fdb6a02f6",
-      "workspaceId": "ws_b75756b5c7e6",
-      "userId": "adm_e797ea5de6fb",
-      "role": "owner",
-      "joinedAt": "2026-12-17T11:10:50.808Z"
     }
   ],
   "invitations": [],
@@ -446,7 +374,7 @@
       "workspaceId": "ws_demo_personal",
       "title": "Jam Fokus Tercatat Bulan Ini",
       "category": "Produktivitas",
-      "currentValue": 59,
+      "currentValue": 34,
       "targetValue": 45,
       "unit": "jam",
       "deadline": "2026-12-31",
@@ -455,16 +383,6 @@
     }
   ],
   "timeEntries": [
-    {
-      "id": "tim_b71f2049a01b",
-      "workspaceId": "ws_demo_personal",
-      "taskId": null,
-      "taskTitle": "Sesi Fokus Umum",
-      "userId": "usr_demo_01",
-      "minutes": 1,
-      "note": "",
-      "loggedAt": "2026-12-17T11:11:56.591Z"
-    },
     {
       "id": "tim_1",
       "workspaceId": "ws_demo_business",
@@ -1058,28 +976,6 @@
     }
   ],
   "auditLogs": [
-    {
-      "id": "aud_d3112d1cfdf8",
-      "workspaceId": "ws_b75756b5c7e6",
-      "actorId": "adm_e797ea5de6fb",
-      "actorEmail": "raihanfadhilah293@gmail.com",
-      "action": "WORKSPACE_CREATED",
-      "entityType": "workspace",
-      "entityId": "ws_b75756b5c7e6",
-      "summary": "Membuat workspace personal \"CVStudio\".",
-      "createdAt": "2026-12-17T11:10:50.808Z"
-    },
-    {
-      "id": "aud_a565658fd266",
-      "workspaceId": null,
-      "actorId": "adm_e797ea5de6fb",
-      "actorEmail": "raihanfadhilah293@gmail.com",
-      "action": "ADMIN_CLAIMED",
-      "entityType": "user",
-      "entityId": "adm_e797ea5de6fb",
-      "summary": "Akses Super Admin Platform diinisialisasi oleh raihanfadhilah293@gmail.com.",
-      "createdAt": "2026-12-17T11:10:06.337Z"
-    },
     {
       "id": "aud_1",
       "workspaceId": "ws_demo_business",
