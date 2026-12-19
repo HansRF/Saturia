@@ -11,11 +11,20 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
 });
-var __esm = (fn, res) => function __init() {
-  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
 };
 var __commonJS = (cb, mod) => function __require2() {
-  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
 };
 var __export = (target, all) => {
   for (var name in all)
@@ -15697,7 +15706,7 @@ var require_shams = __commonJS({
         return true;
       }
       var obj = {};
-      var sym = Symbol("test");
+      var sym = /* @__PURE__ */ Symbol("test");
       var symObj = Object(sym);
       if (typeof sym === "string") {
         return false;
@@ -15756,7 +15765,7 @@ var require_has_symbols = __commonJS({
       if (typeof origSymbol("foo") !== "symbol") {
         return false;
       }
-      if (typeof Symbol("bar") !== "symbol") {
+      if (typeof /* @__PURE__ */ Symbol("bar") !== "symbol") {
         return false;
       }
       return hasSymbolSham();
@@ -26864,8 +26873,8 @@ var require_split2 = __commonJS({
     "use strict";
     var { Transform } = __require("stream");
     var { StringDecoder } = __require("string_decoder");
-    var kLast = Symbol("last");
-    var kDecoder = Symbol("decoder");
+    var kLast = /* @__PURE__ */ Symbol("last");
+    var kDecoder = /* @__PURE__ */ Symbol("decoder");
     function transform(chunk, enc, cb) {
       let list;
       if (this.overflow) {
@@ -29111,7 +29120,7 @@ var require_get_context = __commonJS({
       getContext: () => getContext2
     });
     module.exports = __toCommonJS(get_context_exports);
-    var SYMBOL_FOR_REQ_CONTEXT = Symbol.for("@vercel/request-context");
+    var SYMBOL_FOR_REQ_CONTEXT = /* @__PURE__ */ Symbol.for("@vercel/request-context");
     function getContext2() {
       const fromSymbol = globalThis;
       return fromSymbol[SYMBOL_FOR_REQ_CONTEXT]?.get?.() ?? {};
@@ -29224,7 +29233,7 @@ var require_metric = __commonJS({
       metric: () => metric2
     });
     module.exports = __toCommonJS(metric_exports);
-    var RUSTY_RUNTIME_IPC_SYMBOL = Symbol.for("@vercel/rusty-runtime-ipc");
+    var RUSTY_RUNTIME_IPC_SYMBOL = /* @__PURE__ */ Symbol.for("@vercel/rusty-runtime-ipc");
     var PIPE_BUF = 4096;
     var DROP_METRIC_ERRORS = /* @__PURE__ */ new Set([
       // The FIFO does not exist.
@@ -30240,10 +30249,10 @@ var require_constants = __commonJS({
       EMPTY_BUFFER: Buffer.alloc(0),
       GUID: "258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
       hasBlob,
-      kForOnEventAttribute: Symbol("kIsForOnEventAttribute"),
-      kListener: Symbol("kListener"),
-      kStatusCode: Symbol("status-code"),
-      kWebSocket: Symbol("websocket"),
+      kForOnEventAttribute: /* @__PURE__ */ Symbol("kIsForOnEventAttribute"),
+      kListener: /* @__PURE__ */ Symbol("kListener"),
+      kStatusCode: /* @__PURE__ */ Symbol("status-code"),
+      kWebSocket: /* @__PURE__ */ Symbol("websocket"),
       NOOP: () => {
       }
     };
@@ -30364,8 +30373,8 @@ var require_buffer_util = __commonJS({
 var require_limiter = __commonJS({
   "node_modules/ws/lib/limiter.js"(exports, module) {
     "use strict";
-    var kDone = Symbol("kDone");
-    var kRun = Symbol("kRun");
+    var kDone = /* @__PURE__ */ Symbol("kDone");
+    var kRun = /* @__PURE__ */ Symbol("kRun");
     var Limiter = class {
       /**
        * Creates a new `Limiter`.
@@ -30420,11 +30429,11 @@ var require_permessage_deflate = __commonJS({
     var { kStatusCode } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
     var TRAILER = Buffer.from([0, 0, 255, 255]);
-    var kPerMessageDeflate = Symbol("permessage-deflate");
-    var kTotalLength = Symbol("total-length");
-    var kCallback = Symbol("callback");
-    var kBuffers = Symbol("buffers");
-    var kError = Symbol("error");
+    var kPerMessageDeflate = /* @__PURE__ */ Symbol("permessage-deflate");
+    var kTotalLength = /* @__PURE__ */ Symbol("total-length");
+    var kCallback = /* @__PURE__ */ Symbol("callback");
+    var kBuffers = /* @__PURE__ */ Symbol("buffers");
+    var kError = /* @__PURE__ */ Symbol("error");
     var windowBitsRegex = /^(?:[89]|1[0-5])$/;
     var zlibLimiter;
     var PerMessageDeflate2 = class {
@@ -31672,7 +31681,7 @@ var require_sender = __commonJS({
     var { EMPTY_BUFFER, kWebSocket, NOOP } = require_constants();
     var { isBlob, isValidStatusCode } = require_validation();
     var { mask: applyMask, toBuffer } = require_buffer_util();
-    var kByteLength = Symbol("kByteLength");
+    var kByteLength = /* @__PURE__ */ Symbol("kByteLength");
     var maskBuffer = Buffer.alloc(4);
     var RANDOM_POOL_SIZE = 8 * 1024;
     var randomPool;
@@ -32160,14 +32169,14 @@ var require_event_target = __commonJS({
   "node_modules/ws/lib/event-target.js"(exports, module) {
     "use strict";
     var { kForOnEventAttribute, kListener } = require_constants();
-    var kCode = Symbol("kCode");
-    var kData = Symbol("kData");
-    var kError = Symbol("kError");
-    var kMessage = Symbol("kMessage");
-    var kReason = Symbol("kReason");
-    var kTarget = Symbol("kTarget");
-    var kType = Symbol("kType");
-    var kWasClean = Symbol("kWasClean");
+    var kCode = /* @__PURE__ */ Symbol("kCode");
+    var kData = /* @__PURE__ */ Symbol("kData");
+    var kError = /* @__PURE__ */ Symbol("kError");
+    var kMessage = /* @__PURE__ */ Symbol("kMessage");
+    var kReason = /* @__PURE__ */ Symbol("kReason");
+    var kTarget = /* @__PURE__ */ Symbol("kTarget");
+    var kType = /* @__PURE__ */ Symbol("kType");
+    var kWasClean = /* @__PURE__ */ Symbol("kWasClean");
     var Event = class {
       /**
        * Create a new `Event`.
@@ -32570,7 +32579,7 @@ var require_websocket = __commonJS({
     } = require_event_target();
     var { format, parse } = require_extension();
     var { toBuffer } = require_buffer_util();
-    var kAborted = Symbol("kAborted");
+    var kAborted = /* @__PURE__ */ Symbol("kAborted");
     var protocolVersions = [8, 13];
     var readyStates = ["CONNECTING", "OPEN", "CLOSING", "CLOSED"];
     var subprotocolRegex = /^[!#$%&'*+\-.0-9A-Z^_`|a-z~]+$/;
@@ -34163,6 +34172,55 @@ var require_websocket2 = __commonJS({
   }
 });
 
+// node_modules/@vercel/oidc/dist/until-aborted.js
+var require_until_aborted = __commonJS({
+  "node_modules/@vercel/oidc/dist/until-aborted.js"(exports, module) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var until_aborted_exports = {};
+    __export2(until_aborted_exports, {
+      untilAborted: () => untilAborted
+    });
+    module.exports = __toCommonJS(until_aborted_exports);
+    function untilAborted(promise, signal) {
+      return new Promise((resolve, reject) => {
+        const onAbort = () => reject(signal.reason);
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
+        promise.then(
+          (value) => {
+            signal.removeEventListener("abort", onAbort);
+            resolve(value);
+          },
+          (error) => {
+            signal.removeEventListener("abort", onAbort);
+            reject(error);
+          }
+        );
+      });
+    }
+  }
+});
+
 // node_modules/@vercel/oidc/dist/version.js
 var require_version = __commonJS({
   "node_modules/@vercel/oidc/dist/version.js"(exports, module) {
@@ -34189,7 +34247,7 @@ var require_version = __commonJS({
       version: () => version
     });
     module.exports = __toCommonJS(version_exports);
-    var version = "6.0.4";
+    var version = "6.0.5";
   }
 });
 
@@ -34216,9 +34274,11 @@ var require_exchange_vercel_oidc_token = __commonJS({
     var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var exchange_vercel_oidc_token_exports = {};
     __export2(exchange_vercel_oidc_token_exports, {
+      exchangePlatformVercelOidcToken: () => exchangePlatformVercelOidcToken,
       exchangeVercelOidcToken: () => exchangeVercelOidcToken2
     });
     module.exports = __toCommonJS(exchange_vercel_oidc_token_exports);
+    var import_until_aborted = require_until_aborted();
     var import_version = require_version();
     var TokenCache = class {
       constructor(maxEntries) {
@@ -34226,8 +34286,8 @@ var require_exchange_vercel_oidc_token = __commonJS({
         this.entries = /* @__PURE__ */ new Map();
       }
       /**
-       * Returns a cached token for the key when present and unexpired, refreshing
-       * its recency for LRU eviction. Expired entries are removed on access.
+       * Returns the entry for the key when present and unexpired, refreshing its
+       * recency for LRU eviction. Expired entries are removed on access.
        */
       get(key) {
         const entry = this.entries.get(key);
@@ -34240,19 +34300,15 @@ var require_exchange_vercel_oidc_token = __commonJS({
         }
         this.entries.delete(key);
         this.entries.set(key, entry);
-        return entry.token;
+        return entry;
       }
       /**
-       * Stores a token under the key and evicts the least-recently-used entries
+       * Stores an entry under the key and evicts the least-recently-used entries
        * once the cache exceeds its size limit.
        */
-      set({
-        key,
-        token,
-        expiresAt
-      }) {
+      set(key, entry) {
         this.entries.delete(key);
-        this.entries.set(key, { token, expiresAt });
+        this.entries.set(key, entry);
         while (this.entries.size > this.maxEntries) {
           const oldest = this.entries.keys().next().value;
           if (oldest === void 0) {
@@ -34264,60 +34320,149 @@ var require_exchange_vercel_oidc_token = __commonJS({
     };
     var MAX_CACHE_ENTRIES = 1e3;
     var tokenCache = new TokenCache(MAX_CACHE_ENTRIES);
-    async function getCacheKey(options) {
-      const input = JSON.stringify([options.token, options.audience, options.jti]);
+    async function getCacheKey(source, options) {
+      const input = JSON.stringify([source, options.audience, options.jti]);
       const digest = await crypto.subtle.digest(
         "SHA-256",
         new TextEncoder().encode(input)
       );
       return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
     }
+    var REFRESH_MARGIN_MS = 60 * 60 * 1e3;
+    var REFRESH_JITTER_MS = 5 * 60 * 1e3;
+    var MIN_REMAINING_MS = 5 * 60 * 1e3;
+    var RATE_LIMIT_RETRIES = 3;
+    var RETRY_DELAY_MS = 3500;
+    var RETRY_JITTER_MS = 1500;
+    var REFRESH_RETRY_DELAY_MS = 5e3;
+    var MAX_REFRESH_RETRY_DELAY_MS = 3e4;
+    var inFlight = /* @__PURE__ */ new Map();
     async function exchangeVercelOidcToken2(options) {
-      const cacheKey = await getCacheKey(options);
-      if (!options.skipCache) {
-        const cached = tokenCache.get(cacheKey);
-        if (cached !== void 0) {
-          return cached;
-        }
-      }
-      const response = await fetch("https://oidc.vercel.com/~token", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "User-Agent": `@vercel/oidc@${import_version.version}`
-        },
-        body: JSON.stringify({
-          token: options.token,
-          aud: options.audience,
-          ...options.jti ? { jti: options.jti } : void 0
-        })
-      });
-      if (!response.ok) {
-        throw new Error(
-          `Failed to exchange token: ${await readErrorMessage(response)}`
-        );
-      }
-      let data;
+      return exchange(options, void 0, 0);
+    }
+    async function exchangePlatformVercelOidcToken(options) {
+      return exchange(
+        options,
+        readPlatformToken(options.token),
+        Math.max(MIN_REMAINING_MS, options.expirationBufferMs ?? 0)
+      );
+    }
+    function readPlatformToken(token) {
       try {
-        data = await response.json();
+        const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        const { iat, nbf, exp, ...claims } = JSON.parse(atob(payload));
+        if (typeof exp === "number") {
+          return { claims: JSON.stringify(claims), expiresAt: exp * 1e3 };
+        }
       } catch (_error) {
-        throw new Error("Failed to exchange token: response was not valid JSON");
       }
-      if (!data || typeof data !== "object" || !("token" in data) || typeof data.token !== "string") {
-        throw new Error(
-          "Failed to exchange token: response did not contain a token"
-        );
+      return void 0;
+    }
+    async function exchange(options, platform, minRemainingMs) {
+      if (options.signal?.aborted) {
+        throw options.signal.reason;
       }
-      const { token } = data;
-      const expiry = "expiry" in data && typeof data.expiry === "number" ? data.expiry : void 0;
-      if (expiry !== void 0) {
-        const expiresAt = expiry * 1e3;
-        if (expiresAt > Date.now()) {
-          tokenCache.set({ key: cacheKey, token, expiresAt });
+      const cacheKey = await getCacheKey(
+        platform === void 0 ? `token:${options.token}` : `claims:${platform.claims}`,
+        options
+      );
+      const cached = options.skipCache ? void 0 : tokenCache.get(cacheKey);
+      if (cached !== void 0) {
+        if (platform === void 0 || cached.expiresAt >= platform.expiresAt) {
+          return cached.token;
+        }
+        const now = Date.now();
+        if (cached.expiresAt - now >= minRemainingMs) {
+          if (now >= cached.refreshAt) {
+            exchangeShared(cacheKey, options);
+          }
+          return cached.token;
         }
       }
-      return token;
+      const request = exchangeShared(cacheKey, options);
+      return options.signal ? (0, import_until_aborted.untilAborted)(request, options.signal) : request;
+    }
+    function exchangeShared(cacheKey, options) {
+      let request = inFlight.get(cacheKey);
+      if (request === void 0) {
+        request = requestExchange(options).then(
+          ({ token, expiry }) => {
+            const expiresAt = (expiry ?? 0) * 1e3;
+            if (expiresAt > Date.now()) {
+              const refreshAt = expiresAt - REFRESH_MARGIN_MS - Math.random() * REFRESH_JITTER_MS;
+              tokenCache.set(cacheKey, {
+                token,
+                expiresAt,
+                refreshAt,
+                failures: 0
+              });
+            }
+            return token;
+          },
+          (error) => {
+            const cached = tokenCache.get(cacheKey);
+            if (cached !== void 0) {
+              cached.failures += 1;
+              cached.refreshAt = Date.now() + getRefreshRetryDelayMs(cached.failures);
+            }
+            throw error;
+          }
+        ).finally(() => {
+          inFlight.delete(cacheKey);
+        });
+        request.catch(() => {
+        });
+        inFlight.set(cacheKey, request);
+      }
+      return request;
+    }
+    function getRefreshRetryDelayMs(failures) {
+      return Math.min(
+        REFRESH_RETRY_DELAY_MS * 2 ** (failures - 1),
+        MAX_REFRESH_RETRY_DELAY_MS
+      ) * (0.5 + Math.random());
+    }
+    async function requestExchange(options) {
+      for (let attempt = 0; ; attempt++) {
+        const response = await fetch("https://oidc.vercel.com/~token", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "User-Agent": `@vercel/oidc@${import_version.version}`
+          },
+          body: JSON.stringify({
+            token: options.token,
+            aud: options.audience,
+            ...options.jti ? { jti: options.jti } : void 0
+          })
+        });
+        if (response.status === 429 && attempt < RATE_LIMIT_RETRIES) {
+          await response.body?.cancel().catch(() => {
+          });
+          const delay = RETRY_DELAY_MS + Math.random() * RETRY_JITTER_MS;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
+        if (!response.ok) {
+          throw new Error(
+            `Failed to exchange token: ${await readErrorMessage(response)}`
+          );
+        }
+        let data;
+        try {
+          data = await response.json();
+        } catch (_error) {
+          throw new Error("Failed to exchange token: response was not valid JSON");
+        }
+        if (!data || typeof data !== "object" || !("token" in data) || typeof data.token !== "string") {
+          throw new Error(
+            "Failed to exchange token: response did not contain a token"
+          );
+        }
+        const expiry = "expiry" in data && typeof data.expiry === "number" ? data.expiry : void 0;
+        return { token: data.token, expiry };
+      }
     }
     async function readErrorMessage(response) {
       try {
@@ -34359,7 +34504,7 @@ var require_get_context2 = __commonJS({
       getContext: () => getContext2
     });
     module.exports = __toCommonJS(get_context_exports);
-    var SYMBOL_FOR_REQ_CONTEXT = Symbol.for("@vercel/request-context");
+    var SYMBOL_FOR_REQ_CONTEXT = /* @__PURE__ */ Symbol.for("@vercel/request-context");
     function getContext2() {
       const fromSymbol = globalThis;
       return fromSymbol[SYMBOL_FOR_REQ_CONTEXT]?.get?.() ?? {};
@@ -38843,11 +38988,13 @@ ${error.message}`;
         throw error;
       }
       if (options?.audience) {
-        token = await (0, import_exchange_vercel_oidc_token.exchangeVercelOidcToken)({
+        token = await (0, import_exchange_vercel_oidc_token.exchangePlatformVercelOidcToken)({
           token,
           audience: options.audience,
           jti: options.jti,
-          skipCache: options.skipCache
+          skipCache: options.skipCache,
+          signal: options.signal,
+          expirationBufferMs: options.expirationBufferMs
         });
       }
       return token;
@@ -38896,6 +39043,7 @@ var require_create_vercel_app_token_provider = __commonJS({
     });
     module.exports = __toCommonJS(create_vercel_app_token_provider_exports);
     var import_auth_errors = require_auth_errors();
+    var import_until_aborted = require_until_aborted();
     var import_version = require_version();
     var TOKEN_ENDPOINT = "https://api.vercel.com/login/oauth/token";
     var OIDC_BEARER_ASSERTION_TYPE = "urn:vercel:params:oauth:client-assertion-type:oidc-bearer";
@@ -38930,7 +39078,7 @@ var require_create_vercel_app_token_provider = __commonJS({
         try {
           const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
           const auth = options.clientSecret !== void 0 ? { clientSecret: options.clientSecret } : {
-            oidcToken: await untilAborted(
+            oidcToken: await (0, import_until_aborted.untilAborted)(
               readOidcToken(options.oidcToken),
               signal
             )
@@ -39032,26 +39180,6 @@ var require_create_vercel_app_token_provider = __commonJS({
       } catch {
         return void 0;
       }
-    }
-    function untilAborted(promise, signal) {
-      return new Promise((resolve, reject) => {
-        const onAbort = () => reject(signal.reason);
-        if (signal.aborted) {
-          onAbort();
-          return;
-        }
-        signal.addEventListener("abort", onAbort, { once: true });
-        promise.then(
-          (value) => {
-            signal.removeEventListener("abort", onAbort);
-            resolve(value);
-          },
-          (error) => {
-            signal.removeEventListener("abort", onAbort);
-            reject(error);
-          }
-        );
-      });
     }
     function waitAtMost(promise, ms, fallback) {
       return new Promise((resolve, reject) => {
@@ -39162,9 +39290,9 @@ var require_create_vercel_app_token_provider = __commonJS({
   }
 });
 
-// node_modules/@vercel/oidc/dist/oidc-token-from-file.js
-var require_oidc_token_from_file = __commonJS({
-  "node_modules/@vercel/oidc/dist/oidc-token-from-file.js"(exports, module) {
+// node_modules/@vercel/oidc/dist/oidc-token-file.js
+var require_oidc_token_file = __commonJS({
+  "node_modules/@vercel/oidc/dist/oidc-token-file.js"(exports, module) {
     "use strict";
     var __defProp2 = Object.defineProperty;
     var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
@@ -39183,11 +39311,11 @@ var require_oidc_token_from_file = __commonJS({
       return to;
     };
     var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
-    var oidc_token_from_file_exports = {};
-    __export2(oidc_token_from_file_exports, {
+    var oidc_token_file_exports = {};
+    __export2(oidc_token_file_exports, {
       oidcTokenFromFile: () => oidcTokenFromFile2
     });
-    module.exports = __toCommonJS(oidc_token_from_file_exports);
+    module.exports = __toCommonJS(oidc_token_file_exports);
     var import_promises = __require("node:fs/promises");
     var import_auth_errors = require_auth_errors();
     function oidcTokenFromFile2(filePath) {
@@ -39245,7 +39373,7 @@ var require_dist3 = __commonJS({
       getVercelOidcToken: () => import_get_vercel_oidc_token_with_refresh.getVercelOidcToken,
       getVercelOidcTokenSync: () => import_get_vercel_oidc_token_sync.getVercelOidcTokenSync,
       getVercelToken: () => import_token_util.getVercelToken,
-      oidcTokenFromFile: () => import_oidc_token_from_file.oidcTokenFromFile
+      oidcTokenFromFile: () => import_oidc_token_file.oidcTokenFromFile
     });
     module.exports = __toCommonJS(src_exports);
     var import_get_vercel_oidc_token_with_refresh = require_get_vercel_oidc_token_with_refresh();
@@ -39255,7 +39383,7 @@ var require_dist3 = __commonJS({
     var import_exchange_vercel_oidc_token = require_exchange_vercel_oidc_token();
     var import_token_util = require_token_util();
     var import_create_vercel_app_token_provider = require_create_vercel_app_token_provider();
-    var import_oidc_token_from_file = require_oidc_token_from_file();
+    var import_oidc_token_file = require_oidc_token_file();
   }
 });
 
