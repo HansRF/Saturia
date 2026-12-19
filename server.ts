@@ -1,10 +1,10 @@
-import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
-import { registerApiRoutes } from './server/routes.ts';
-import { initStore } from './server/store.ts';
+import express from 'express';
+import { createApp } from './server/app.ts';
 import { closeDb } from './server/db.ts';
+import { initStore } from './server/store.ts';
 
 dotenv.config();
 
@@ -16,12 +16,7 @@ async function bootstrap() {
   await initStore();
   console.log('PostgreSQL terhubung, skema siap.');
 
-  const app = express();
-  app.set('trust proxy', 1);
-  app.use(express.json({ limit: '2mb' }));
-
-  // Mount SATURIA REST API
-  registerApiRoutes(app);
+  const app = createApp();
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -36,11 +31,7 @@ async function bootstrap() {
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
-    app.use((req, res, next) => {
-      if (req.path.startsWith('/api')) {
-        res.status(404).json({ error: 'Rute API tidak ditemukan.' });
-        return;
-      }
+    app.use((_req, res, next) => {
       const indexPath = path.join(distDir, 'index.html');
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);

@@ -157,6 +157,36 @@ Saat server dimulai, tabel PostgreSQL diperbarui atau dibuat secara otomatis.
 
 | Perintah | Fungsi |
 | --- | --- |
+
+| `npm run db:migrate` | Buat/perbarui tabel |
+| `npm run db:schema` | Cetak skema SQL (salinan ada di `db/schema.sql`) |
+| `npm run db:stats` | Jumlah baris per tabel |
+| `npm run db:seed` | Isi data demo (hanya bila database kosong) |
+| `npm run db:import -- [file] [--replace]` | Impor dari JSON lama (default `.data/saturia-store.json`) |
+
+## Catatan arsitektur
+
+- `server/db.ts` : skema, koneksi, migrasi, dan penulisan ke PostgreSQL.
+- `server/store.ts` : `readStore()` / `mutateStore()` dengan API yang sama seperti sebelumnya,
+  sehingga `routes.ts` tidak berubah. Setiap `mutateStore()` = satu transaksi (BEGIN/COMMIT, ROLLBACK bila error).
+- Read memakai cache memori yang diperbarui setelah tiap penulisan. Asumsinya **satu instance server**.
+  Penulisan tetap aman untuk banyak instance (advisory lock + data dimuat segar di dalam transaksi),
+  tetapi cache instance lain baru ikut segar setelah restart atau penulisannya sendiri.
+- Urutan array (mis. data terbaru di depan lewat `unshift`) disimpan di kolom `ord`.
+
+## Deploy ke Vercel + Neon
+
+1. Buat project di Neon, salin connection string **Pooled** (host mengandung `-pooler`) dan **Direct** (tanpa `-pooler`).
+2. Buat tabel di Neon dari laptop (pakai connection string Direct):
+   - PowerShell: `$env:DATABASE_URL="<direct string>"; npm run db:migrate`
+3. Import repo ini di Vercel (Framework: Vite; pengaturan lain sudah ada di `vercel.json`).
+4. Isi Environment Variables di Vercel: `DATABASE_URL` (Pooled), `DATABASE_SSL=true`, `SEED_DEMO_DATA=false`,
+   `GEMINI_API_KEY`, `APP_URL` (domain Vercel), dan `SATURIA_ADMIN_PASSCODE` bila dipakai.
+5. Deploy. API berjalan sebagai Vercel Function dari `api/index.js`.
+
+`api/index.js` adalah hasil bundel dari `server/`. Setiap kali kode di `server/` berubah,
+jalankan `npm run build:api` lalu commit `api/index.js` yang baru.
+=======
 | `npm run db:migrate` | Membuat atau memperbarui tabel PostgreSQL |
 | `npm run db:schema` | Menampilkan skema SQL |
 | `npm run db:stats` | Menampilkan jumlah baris pada setiap tabel |

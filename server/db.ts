@@ -468,7 +468,7 @@ function fromDb(c: Col, v: unknown): unknown {
   if (v === null || v === undefined) return c.opt ? undefined : null;
   switch (c.k) {
     case 'ts':
-      return v instanceof Date ? v.toISOString() : String(v);
+      return v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString();
     case 'num':
     case 'money':
       return typeof v === 'string' ? parseFloat(v) : v;
@@ -521,7 +521,7 @@ function createPool(): pg.Pool {
   const useSsl = sslFlag === 'true' || sslFlag === '1' || sslFlag === 'require';
   const p = new pg.Pool({
     connectionString: url,
-    max: Number(process.env.DATABASE_POOL_MAX) || 10,
+    max: Number(process.env.DATABASE_POOL_MAX) || (process.env.VERCEL ? 3 : 10),
     ssl: useSsl
       ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED?.trim().toLowerCase() === 'true' }
       : undefined,
@@ -536,6 +536,15 @@ export function initDb(): Promise<void> {
       const missing = EXPECTED_COLLECTIONS.filter((c) => !SPEC_BY_COLL.has(c));
       if (missing.length) throw new Error(`Koleksi belum punya tabel: ${missing.join(', ')}`);
       pool = createPool();
+      if (process.env.VERCEL) {
+        // Fluid compute: tutup koneksi idle sebelum fungsi ditangguhkan (rekomendasi Neon + Vercel).
+        try {
+          const { attachDatabasePool } = await import('@vercel/functions');
+          attachDatabasePool(pool);
+        } catch (err) {
+          console.warn('[db] attachDatabasePool dilewati:', (err as Error).message);
+        }
+      }
       await pool.query('SELECT 1');
       appliedOnInit = await migrate();
     })().catch((err) => {
@@ -594,12 +603,17 @@ interface Loaded {
 }
 
 async function loadAll(client: pg.Pool | pg.PoolClient): Promise<Loaded> {
+  // Seluruh tabel dibaca dengan SATU query (satu round trip jaringan), penting untuk database jarak jauh.
+  const parts = TABLES.map(
+    (t) => `'${t.coll}', (SELECT COALESCE(json_agg(x ORDER BY x."ord"), '[]'::json) FROM ${q(t.table)} x)`,
+  );
+  const res = await client.query(`SELECT json_build_object(${parts.join(', ')}) AS data`);
+  const data = res.rows[0].data as Record<string, Row[]>;
   const db: Record<string, Row[]> = {};
   const ords = new Map<Coll, Map<string, number>>();
   for (const t of TABLES) {
-    const res = await client.query(`SELECT * FROM ${q(t.table)} ORDER BY "ord" ASC`);
     const m = new Map<string, number>();
-    db[t.coll] = res.rows.map((r) => {
+    db[t.coll] = (data[t.coll] ?? []).map((r) => {
       const row = rowFromDb(t, r);
       m.set(keyOf(t, row), Number(r.ord));
       return row;
@@ -747,8 +761,21 @@ let cache: SaturiaDatabase | null = null;
 let cacheLoading: Promise<SaturiaDatabase> | null = null;
 let writeQueue: Promise<unknown> = Promise.resolve();
 
+/**
+ * Cache memori hanya aman untuk SATU instance server. Di Vercel (serverless) ada banyak instance,
+ * jadi cache dimatikan otomatis dan setiap request membaca data segar dari PostgreSQL.
+ * Paksa dengan DB_CACHE=true / DB_CACHE=false.
+ */
+function cacheEnabled(): boolean {
+  const flag = process.env.DB_CACHE?.trim().toLowerCase();
+  if (flag === 'true') return true;
+  if (flag === 'false') return false;
+  return !process.env.VERCEL;
+}
+
 export async function dbRead(): Promise<SaturiaDatabase> {
   await initDb();
+  if (!cacheEnabled()) return (await loadAll(getPool())).db;
   if (cache) return cache;
   if (!cacheLoading) {
     cacheLoading = loadAll(getPool())
@@ -780,7 +807,7 @@ export async function dbMutate<T>(mutator: (db: SaturiaDatabase) => T | Promise<
       pruneOrphans(draft);
       await applyChanges(client, before, draft);
       await client.query('COMMIT');
-      cache = draft;
+      cache = cacheEnabled() ? draft : null;
       return result;
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
