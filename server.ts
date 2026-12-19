@@ -42,7 +42,7 @@ async function bootstrap() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SATURIA server listening on http://0.0.0.0:${PORT}`);
+    console.log(`SATURIA server listening on http://localhost:${PORT}`);
   });
 
   const shutdown = () => {
