@@ -11,6 +11,7 @@ import type {
   WorkspaceSummary,
 } from '../../types/saturia.ts';
 import { ConfirmDialog, ModalDialog } from '../../components/MotionPrimitives.tsx';
+import { formatIDR } from '../../lib/currency.ts';
 
 type BizTab = 'orders' | 'products' | 'customers' | 'suppliers' | 'profile';
 
@@ -275,7 +276,7 @@ export function BusinessModule({
         <div>
           <h1 className="font-display text-2xl font-bold text-[#171329]">Operasional & Rantai Pasok</h1>
           <p className="text-sm text-[#77748A]">
-            Pencatatan permintaan kerja dengan sinkronisasi stok atomik, katalog item, mitra penerima, pemasok, dan profil unit.
+            Pencatatan permintaan kerja dengan sinkronisasi stok, katalog item, pelanggan, pemasok, dan profil usaha.
           </p>
         </div>
 
@@ -314,7 +315,7 @@ export function BusinessModule({
           [
             { id: 'orders', label: 'Permintaan Kerja', icon: ShoppingCart },
             { id: 'products', label: 'Katalog Item', icon: Package },
-            { id: 'customers', label: 'Mitra Penerima', icon: Users },
+            { id: 'customers', label: 'Pelanggan', icon: Users },
             { id: 'suppliers', label: 'Pemasok', icon: Truck },
             { id: 'profile', label: 'Profil Unit', icon: Building2 },
           ] as const
@@ -360,7 +361,7 @@ export function BusinessModule({
                   <thead className="border-b border-[#EDE9FE] bg-[#FAF9FF] text-xs font-semibold text-[#77748A]">
                     <tr>
                       <th className="px-4 py-3">No. Permintaan</th>
-                      <th className="px-4 py-3">Mitra Penerima</th>
+                      <th className="px-4 py-3">Pelanggan</th>
                       <th className="px-4 py-3">Item</th>
                       <th className="px-4 py-3 text-right">Total Nilai</th>
                       <th className="px-4 py-3">Status</th>
@@ -383,7 +384,7 @@ export function BusinessModule({
                             {o.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}
                           </td>
                           <td className="px-4 py-3 text-right font-mono font-bold tabular-nums">
-                            ${o.totalAmount.toLocaleString()}
+                            {formatIDR(o.totalAmount)}
                           </td>
                           <td className="px-4 py-3">
                             {canWriteOrders ? (
@@ -431,7 +432,7 @@ export function BusinessModule({
                           </p>
                           <h3 className="mt-1 font-display text-base font-bold text-[#171329]">{p.name}</h3>
                         </div>
-                        <span className="font-mono text-base font-bold text-[#6D28D9] tabular-nums">${p.price}</span>
+                        <span className="font-mono text-base font-bold text-[#6D28D9] tabular-nums">{formatIDR(p.price)}</span>
                       </div>
                       <p className="text-xs text-[#77748A] line-clamp-2">{p.description}</p>
                       <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
@@ -500,7 +501,7 @@ export function BusinessModule({
                         </td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">{c.orderCount ?? 0}</td>
                         <td className="px-4 py-3 text-right font-mono font-bold tabular-nums">
-                          ${(c.totalSpent ?? 0).toLocaleString()}
+                          {formatIDR(c.totalSpent ?? 0)}
                         </td>
                       </tr>
                     ))}
@@ -650,7 +651,7 @@ export function BusinessModule({
           />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Harga ($)</label>
+              <label className="block text-[11px] font-semibold mb-1">Harga (Rupiah)</label>
               <input
                 type="number"
                 min={0}
@@ -661,7 +662,7 @@ export function BusinessModule({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Modal ($)</label>
+              <label className="block text-[11px] font-semibold mb-1">Modal (Rupiah)</label>
               <input
                 type="number"
                 min={0}
@@ -746,7 +747,7 @@ export function BusinessModule({
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} (${p.price} · {p.stock} tersedia)
+                    {p.name} ({formatIDR(p.price)} · {p.stock} tersedia)
                   </option>
                 ))}
               </select>

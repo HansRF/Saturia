@@ -4,7 +4,7 @@ import { registerApiRoutes } from './routes.ts';
 /**
  * Membuat aplikasi Express (hanya REST API). Dipakai bersama oleh:
  *  - server.ts            (dev lokal / hosting biasa, ditambah Vite atau file statis)
- *  - server/vercel-entry  (Vercel Function)
+ *  - netlify/functions/api.mjs (Netlify Function)
  */
 export function createApp(): Express {
   const app = express();

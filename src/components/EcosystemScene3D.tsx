@@ -7,8 +7,6 @@ const MODULE_NODES = [
   { label: 'Operasional', color: 0xf97316, angle: Math.PI / 3, radius: 2.45, yOffset: -0.35 },
   { label: 'Keuangan', color: 0x8b5cf6, angle: (2 * Math.PI) / 3, radius: 2.25, yOffset: 0.55 },
   { label: 'Inventaris', color: 0xfb923c, angle: Math.PI, radius: 2.45, yOffset: -0.45 },
-  { label: 'Jejaring Mitra', color: 0x6d28d9, angle: (4 * Math.PI) / 3, radius: 2.35, yOffset: 0.35 },
-  { label: 'Komunitas', color: 0xf97316, angle: (5 * Math.PI) / 3, radius: 2.35, yOffset: -0.25 },
 ];
 
 export function EcosystemScene3D({
@@ -401,7 +399,7 @@ export function EcosystemScene3D({
           </div>
           <p className="font-display text-base font-semibold text-[#171329]">Inti Ekosistem SATURIA</p>
           <p className="mt-1 text-sm text-[#77748A]">
-            Produktivitas · Operasional · Keuangan · Inventaris · Jejaring Mitra · Komunitas
+            Produktivitas · Operasional · Keuangan · Inventaris
           </p>
         </div>
       </div>

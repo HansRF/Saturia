@@ -92,7 +92,7 @@ export function AnimatedNumber({ value, prefix = '', suffix = '' }: { value: num
   return (
     <span className="tabular-nums">
       {prefix}
-      {display.toLocaleString()}
+      {display.toLocaleString('id-ID')}
       {suffix}
     </span>
   );

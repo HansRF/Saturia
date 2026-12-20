@@ -55,6 +55,22 @@
   perspective: 1000px;
 }
 
+@media (max-width: 639px) {
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    max-width: 100%;
+  }
+}
+
 .preserve-3d {
   transform-style: preserve-3d;
 }

@@ -174,24 +174,58 @@ Saat server dimulai, tabel PostgreSQL diperbarui atau dibuat secara otomatis.
   tetapi cache instance lain baru ikut segar setelah restart atau penulisannya sendiri.
 - Urutan array (mis. data terbaru di depan lewat `unshift`) disimpan di kolom `ord`.
 
-## Deploy ke Vercel + Neon
+## Deploy manual ke Netlify + Neon
 
-1. Buat project di Neon, salin connection string **Pooled** (host mengandung `-pooler`) dan **Direct** (tanpa `-pooler`).
-2. Buat tabel di Neon dari laptop (pakai connection string Direct):
-   - PowerShell: `$env:DATABASE_URL="<direct string>"; npm run db:migrate`
-3. Import repo ini di Vercel (Framework: Vite; pengaturan lain sudah ada di `vercel.json`).
-4. Isi Environment Variables di Vercel: `DATABASE_URL` (Pooled), `DATABASE_SSL=true`, `SEED_DEMO_DATA=false`,
-   `GEMINI_API_KEY`, `APP_URL` (domain Vercel), dan `SATURIA_ADMIN_PASSCODE` bila dipakai.
-5. Deploy. API berjalan sebagai Vercel Function dari `api/index.js`.
+Konfigurasi Netlify ada di `netlify.toml`. Aplikasi frontend memakai build Vite yang sudah ada,
+sedangkan API Express dijalankan sebagai Netlify Function di `netlify/functions/api.mjs`.
 
-`api/index.js` adalah hasil bundel dari `server/`. Setiap kali kode di `server/` berubah,
-jalankan `npm run build:api` lalu commit `api/index.js` yang baru.
-=======
-| `npm run db:migrate` | Membuat atau memperbarui tabel PostgreSQL |
-| `npm run db:schema` | Menampilkan skema SQL |
-| `npm run db:stats` | Menampilkan jumlah baris pada setiap tabel |
-| `npm run db:seed` | Mengisi data demo jika database masih kosong |
-| `npm run db:import -- [file] [--replace]` | Mengimpor data dari JSON lama |
+### 1. Siapkan database Neon
+
+1. Buat project PostgreSQL di Neon.
+2. Salin connection string **Pooled** (host berisi `-pooler`) untuk aplikasi, serta connection string
+   **Direct** untuk migrasi.
+3. Jalankan migrasi dari PowerShell lokal menggunakan connection string Direct:
+
+   ```powershell
+   $env:DATABASE_URL="<connection-string-direct>"
+   $env:DATABASE_SSL="true"
+   npm run db:migrate
+   ```
+
+### 2. Hubungkan repository ke Netlify
+
+1. Di Netlify pilih **Add new site** → **Import an existing project**, lalu pilih repository SATURIA.
+2. Pastikan pengaturan build berikut digunakan (bisa juga dibaca otomatis dari `netlify.toml`):
+   - **Base directory:** root repository
+   - **Build command:** `npm run build`
+   - **Publish directory:** `dist`
+   - **Functions directory:** `netlify/functions`
+3. Tambahkan Environment Variables sebelum deploy.
+
+### 3. Isi Environment Variables
+
+Buka **Site configuration** → **Environment variables** dan tambahkan:
+
+| Key | Value |
+| --- | --- |
+| `DATABASE_URL` | Connection string Neon **Pooled** |
+| `DATABASE_SSL` | `true` |
+| `DATABASE_POOL_MAX` | `3` |
+| `DB_CACHE` | `false` |
+| `SEED_DEMO_DATA` | `false` |
+| `GEMINI_API_KEY` | API key Gemini jika fitur AI digunakan |
+| `APP_URL` | URL site Netlify, misalnya `https://nama-site.netlify.app` |
+| `SATURIA_ADMIN_PASSCODE` | Passcode admin yang kuat, jika digunakan |
+
+Jika email diaktifkan, tambahkan juga `RESEND_API_KEY` dan `EMAIL_FROM`. Jangan memasukkan secret ke
+source code atau commit file `.env`. Pilih environment **Production**; tambahkan **Deploy previews**
+jika preview juga perlu mengakses database/API.
+
+### 4. Deploy dan cek
+
+Pilih **Deploy site**. Netlify akan membangun folder `dist` dan Function API. Setelah deploy, buka URL
+site dan cek endpoint publik `/api/public/stats`. Perubahan pada `server/` akan dibundel Netlify saat
+deploy berikutnya; tidak perlu membuat atau commit bundle `api/index.js`.
 
 Jangan isi `SEED_DEMO_DATA=true` pada database produksi yang berisi data asli.
 

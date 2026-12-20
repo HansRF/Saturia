@@ -6,6 +6,32 @@ import type { Permission, User, Workspace, WorkspaceMember } from './types.ts';
 
 export const SESSION_COOKIE_NAME = 'saturia_sid';
 
+const demoSessions = new Map<string, { user: User; expiresAt: number }>();
+
+export function createDemoSession(user: User, ttlSeconds = 12 * 60 * 60): string {
+  const token = `demo_${generateToken(32)}`;
+  demoSessions.set(token, { user, expiresAt: Date.now() + ttlSeconds * 1000 });
+  return token;
+}
+
+export function revokeDemoSession(token: string): void {
+  demoSessions.delete(token);
+}
+
+export function isDemoSessionToken(token: string): boolean {
+  return demoSessions.has(token);
+}
+
+export function getDemoSession(token: string): { user: User; expiresAt: number } | null {
+  const session = demoSessions.get(token);
+  if (!session) return null;
+  if (session.expiresAt < Date.now()) {
+    demoSessions.delete(token);
+    return null;
+  }
+  return session;
+}
+
 export function hashPassword(password: string, existingSalt?: string): { hash: string; salt: string } {
   const salt = existingSalt || crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -112,6 +138,21 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
     }
     if (viaCookie && isMutatingMethod(req.method) && !passesCookieCsrfCheck(req)) {
       res.status(403).json({ error: 'Permintaan lintas situs diblokir.' });
+      return;
+    }
+
+    const demoSession = getDemoSession(token);
+    if (demoSession) {
+      const isLogout = req.path.endsWith('/logout') || req.originalUrl.endsWith('/auth/logout');
+      if (isMutatingMethod(req.method) && !isLogout) {
+        res.status(403).json({
+          error: 'Mode demo bersifat baca saja. Perubahan tidak disimpan ke database.',
+        });
+        return;
+      }
+      req.authUser = demoSession.user;
+      req.authToken = token;
+      next();
       return;
     }
 

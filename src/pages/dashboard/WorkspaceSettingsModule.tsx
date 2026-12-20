@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
+import { getTierMeta } from '../../lib/tiers.ts';
 import type { AuditLogItem, WorkspaceMemberItem, WorkspaceRole, WorkspaceSummary } from '../../types/saturia.ts';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -31,10 +32,10 @@ export function WorkspaceSettingsModule({
 }) {
   const [name, setName] = useState(workspace.name);
   const [industry, setIndustry] = useState(workspace.industry);
-  const [currency, setCurrency] = useState(workspace.currency);
   const [description, setDescription] = useState(workspace.description);
 
   const [members, setMembers] = useState<WorkspaceMemberItem[]>([]);
+  const [invitations, setInvitations] = useState<{ id: string; email: string; role: WorkspaceRole }[]>([]);
   const [allowedRoles, setAllowedRoles] = useState<WorkspaceRole[]>([]);
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
 
@@ -47,18 +48,23 @@ export function WorkspaceSettingsModule({
   const canManageWs = workspace.permissions.includes('workspace:manage');
   const canManageMembers = workspace.permissions.includes('members:manage');
   const canReadAudit = workspace.permissions.includes('audit:read');
+  const memberLimit = getTierMeta(workspace.ownerPlan ?? 'free').maxMembersPerWorkspace;
+  const occupiedSeats = members.length + invitations.length;
+  const memberLimitReached = memberLimit !== null && occupiedSeats >= memberLimit;
 
   const loadData = useCallback(async () => {
     setName(workspace.name);
     setIndustry(workspace.industry);
-    setCurrency(workspace.currency);
     setDescription(workspace.description);
 
     const mRes = await apiFetch<{
       members: WorkspaceMemberItem[];
+      invitations: { id: string; email: string; role: WorkspaceRole }[];
       allowedRoles: WorkspaceRole[];
+      memberLimit: number | null;
     }>(`/api/workspaces/${workspace.id}/members`);
     setMembers(mRes.members);
+    setInvitations(mRes.invitations);
     setAllowedRoles(mRes.allowedRoles);
     if (mRes.allowedRoles.length > 0 && !mRes.allowedRoles.includes(inviteRole)) {
       setInviteRole(mRes.allowedRoles[mRes.allowedRoles.length - 1]);
@@ -81,7 +87,7 @@ export function WorkspaceSettingsModule({
     try {
       await apiFetch(`/api/workspaces/${workspace.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ name, industry, currency, description }),
+        body: JSON.stringify({ name, industry, description }),
       });
       setFeedback('Pengaturan workspace diperbarui.');
       onWorkspaceUpdated();
@@ -182,7 +188,7 @@ export function WorkspaceSettingsModule({
               className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm disabled:bg-slate-50"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold mb-1">Industri</label>
               <input
@@ -194,12 +200,9 @@ export function WorkspaceSettingsModule({
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Mata Uang</label>
-              <input
-                disabled={!canManageWs}
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm disabled:bg-slate-50"
-              />
+              <p className="rounded-xl border border-[#EDE9FE] bg-slate-50 px-3.5 py-2 text-sm text-[#77748A]">
+                Rupiah (IDR)
+              </p>
             </div>
           </div>
           <div>
@@ -233,10 +236,13 @@ export function WorkspaceSettingsModule({
         {/* Team Members & RBAC */}
         <div className="lg:col-span-7 rounded-2xl border border-[#EDE9FE] bg-white p-6 space-y-5">
           <h2 className="font-display text-base font-bold text-[#171329]">
-            Anggota Workspace ({members.length})
+            Anggota Workspace ({members.length}{memberLimit !== null ? ` / ${memberLimit}` : ''})
           </h2>
+          <p className="text-xs text-[#77748A]">
+            Batas anggota termasuk pemilik. {invitations.length > 0 ? `${invitations.length} undangan menunggu memakai slot.` : ''}
+          </p>
 
-          {canManageMembers && (
+          {canManageMembers && !memberLimitReached && (
             <form onSubmit={handleInvite} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
               <input
                 type="email"
@@ -271,6 +277,11 @@ export function WorkspaceSettingsModule({
               </button>
             </form>
           )}
+          {canManageMembers && memberLimitReached && (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+              Batas anggota paket ini sudah tercapai. Hapus anggota atau tunggu undangan diproses sebelum menambah orang.
+            </p>
+          )}
 
           <div className="divide-y divide-slate-100">
             {members.map((m) => (
@@ -281,6 +292,16 @@ export function WorkspaceSettingsModule({
                     {m.email} {m.department ? `· ${m.department}` : ''}
                   </p>
                 </div>
+                {invitations.length > 0 && (
+                  <div className="border-t border-slate-100 pt-3">
+                    <h3 className="text-xs font-semibold text-[#77748A]">Undangan menunggu</h3>
+                    {invitations.map((invitation) => (
+                      <p key={invitation.id} className="mt-2 text-xs text-[#77748A]">
+                        {invitation.email} · {ROLE_LABELS[invitation.role] ?? invitation.role}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   {canManageMembers ? (
                     <select

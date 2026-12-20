@@ -16,6 +16,7 @@ export interface AuthUser {
   id: string;
   fullName: string;
   email: string;
+  demoMode?: boolean;
   platformRole: PlatformRole;
   emailVerified: boolean;
   onboardingCompleted: boolean;
@@ -48,6 +49,7 @@ export interface WorkspaceSummary {
   verificationStatus: 'unverified' | 'pending' | 'verified' | 'rejected';
   status: 'active' | 'archived';
   createdAt: string;
+  ownerPlan?: SubscriptionPlan;
   role: WorkspaceRole;
   department: string | null;
   permissions: string[];

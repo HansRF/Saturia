@@ -151,7 +151,7 @@ export function InventoryModule({
         <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
           <p className="text-xs font-semibold text-[#77748A]">Valuasi Modal Stok</p>
           <p className="mt-2 font-display text-2xl font-extrabold text-[#171329]">
-            <AnimatedNumber value={Math.round(data.summary.inventoryValue)} prefix="$" />
+            <AnimatedNumber value={Math.round(data.summary.inventoryValue)} prefix="Rp " />
           </p>
         </div>
       </div>

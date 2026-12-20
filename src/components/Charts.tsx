@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatIDR } from '../lib/currency.ts';
 
 export function BarComparisonChart({
   data,
@@ -45,10 +46,10 @@ export function BarComparisonChart({
                 {hoverIdx === idx && (
                   <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap rounded-lg border border-[#EDE9FE] bg-[#171329] px-2.5 py-1.5 text-[11px] text-white shadow-md tabular-nums">
                     <div>
-                      {d.primaryName ?? 'Pemasukan'}: ${d.primary.toLocaleString()}
+                      {d.primaryName ?? 'Pemasukan'}: {formatIDR(d.primary)}
                     </div>
                     <div>
-                      {d.secondaryName ?? 'Pengeluaran'}: ${d.secondary.toLocaleString()}
+                      {d.secondaryName ?? 'Pengeluaran'}: {formatIDR(d.secondary)}
                     </div>
                   </div>
                 )}
@@ -128,7 +129,7 @@ export function CashFlowLineChart({
       <div className="flex items-center justify-between px-2 text-xs font-mono text-[#77748A] tabular-nums">
         {points.map((p) => (
           <span key={p.label}>
-            {p.label}: ${p.value.toLocaleString()}
+            {p.label}: {formatIDR(p.value)}
           </span>
         ))}
       </div>
@@ -138,7 +139,7 @@ export function CashFlowLineChart({
 
 export function HorizontalBreakdownChart({
   items,
-  valuePrefix = '$',
+  valuePrefix = 'Rp ',
 }: {
   items: { label: string; value: number }[];
   valuePrefix?: string;
@@ -150,6 +151,7 @@ export function HorizontalBreakdownChart({
       </div>
     );
   }
+
   const max = Math.max(1, ...items.map((i) => i.value));
 
   return (
@@ -162,7 +164,7 @@ export function HorizontalBreakdownChart({
               <span className="font-medium text-[#171329] truncate">{item.label}</span>
               <span className="font-mono font-semibold text-[#171329] tabular-nums">
                 {valuePrefix}
-                {item.value.toLocaleString()}
+                {item.value.toLocaleString('id-ID')}
               </span>
             </div>
             <div className="h-2 w-full rounded-full bg-[#FAF9FF] overflow-hidden">
@@ -173,6 +175,47 @@ export function HorizontalBreakdownChart({
                 style={{ width: `${pct}%` }}
               />
             </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function UserGrowthChart({
+  data,
+}: {
+  data: { label: string; count: number }[];
+}) {
+  const maxCount = Math.max(1, ...data.map((item) => item.count));
+
+  if (data.length === 0) {
+    return (
+      <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-white/20 text-sm text-purple-100/70">
+        Grafik pengguna belum tersedia.
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="img"
+      aria-label="Grafik jumlah pengguna baru SATURIA per bulan"
+      className="grid h-64 grid-cols-6 items-end gap-2 sm:gap-4"
+    >
+      {data.map((item) => {
+        const height = item.count === 0 ? 4 : Math.max(12, Math.round((item.count / maxCount) * 100));
+        return (
+          <div key={item.label} className="flex h-full min-w-0 flex-col items-center justify-end gap-2">
+            <span className="text-xs font-semibold tabular-nums text-white">{item.count.toLocaleString('id-ID')}</span>
+            <div className="flex h-40 w-full items-end rounded-t-lg bg-white/10">
+              <div
+                className="w-full rounded-t-lg bg-gradient-to-t from-[#6D28D9] to-[#FB923C] transition-[height] duration-500"
+                style={{ height: `${height}%` }}
+                aria-hidden="true"
+              />
+            </div>
+            <span className="truncate text-[10px] text-purple-100/75 sm:text-xs">{item.label}</span>
           </div>
         );
       })}

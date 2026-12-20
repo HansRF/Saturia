@@ -28,7 +28,6 @@ import { FEATURE_TIERS, getTierMeta } from '../lib/tiers.ts';
 import type {
   AuthUser,
   NotificationItem,
-  SubscriptionPlan,
   UserProfile,
   WorkspaceSummary,
   WorkspaceType,
@@ -42,8 +41,6 @@ export type AppSection =
   | 'business'
   | 'inventory'
   | 'finance'
-  | 'marketplace'
-  | 'community'
   | 'analytics'
   | 'settings'
   | 'admin';
@@ -117,7 +114,6 @@ export function AppShell({
   const [newWsName, setNewWsName] = useState('');
   const [newWsType, setNewWsType] = useState<WorkspaceType>('business');
   const [newWsIndustry, setNewWsIndustry] = useState('Ritel & Layanan');
-  const [newWsCurrency, setNewWsCurrency] = useState('USD');
   const [newWsDesc, setNewWsDesc] = useState('');
   const [creatingWs, setCreatingWs] = useState(false);
   const [wsError, setWsError] = useState<string | null>(null);
@@ -125,14 +121,24 @@ export function AppShell({
   // Profile Settings & Feature Tiers Modals
   const [profileOpen, setProfileOpen] = useState(false);
   const [tiersOpen, setTiersOpen] = useState(false);
-  const [switchingTier, setSwitchingTier] = useState<SubscriptionPlan | null>(null);
   const [pName, setPName] = useState(user.fullName);
   const [pHeadline, setPHeadline] = useState(profile?.headline ?? '');
   const [pLocation, setPLocation] = useState(profile?.location ?? '');
   const [pPhone, setPPhone] = useState(profile?.phone ?? '');
   const [pBio, setPBio] = useState(profile?.bio ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
-  const currentTier = getTierMeta(user.plan);
+  const currentTier = getTierMeta(
+    activeWorkspace.ownerId === user.id ? user.plan : (activeWorkspace.ownerPlan ?? user.plan),
+  );
+  const ownedWorkspaces = workspaces.filter((workspace) => workspace.ownerId === user.id);
+  const availableWorkspaceTypes = currentTier.workspaceTypes.filter(
+    (workspaceType) =>
+      currentTier.maxWorkspaces === null ||
+      !ownedWorkspaces.some((workspace) => workspace.type === workspaceType),
+  );
+  const workspaceLimitReached =
+    currentTier.maxWorkspaces !== null && ownedWorkspaces.length >= currentTier.maxWorkspaces;
+  const canCreateWorkspace = !workspaceLimitReached && availableWorkspaceTypes.length > 0;
 
   const type = activeWorkspace.type;
 
@@ -141,11 +147,9 @@ export function AppShell({
     { id: 'productivity', label: 'Produktivitas', icon: Layers, visible: true },
     { id: 'business', label: 'Operasional', icon: Briefcase, visible: type === 'business' || type === 'organization' },
     { id: 'inventory', label: 'Inventaris', icon: Package, visible: type === 'business' },
-    { id: 'finance', label: 'Keuangan', icon: Wallet, visible: type !== 'community' },
-    { id: 'marketplace', label: 'Jejaring Mitra', icon: Store, visible: true },
-    { id: 'community', label: 'Komunitas', icon: Users, visible: true },
-    { id: 'analytics', label: 'Analitik 3D', icon: BarChart3, visible: true },
-    { id: 'settings', label: 'Tim & Pengaturan', icon: Settings, visible: true },
+    { id: 'finance', label: 'Keuangan', icon: Wallet, visible: true },
+    { id: 'analytics', label: 'Laporan', icon: BarChart3, visible: true },
+    { id: 'settings', label: 'Tim & Pengaturan', icon: Settings, visible: currentTier.teamManagement },
     { id: 'admin', label: 'Admin Platform', icon: Shield, visible: user.platformRole === 'super_admin' },
   ];
 
@@ -162,7 +166,7 @@ export function AppShell({
           name: newWsName,
           type: newWsType,
           industry: newWsIndustry,
-          currency: newWsCurrency,
+          currency: 'IDR',
           description: newWsDesc,
         }),
       });
@@ -195,20 +199,6 @@ export function AppShell({
       setProfileOpen(false);
     } finally {
       setSavingProfile(false);
-    }
-  };
-
-  const handleSwitchTier = async (plan: SubscriptionPlan) => {
-    setSwitchingTier(plan);
-    try {
-      const res = await apiFetch<{ user: AuthUser; profile: UserProfile }>('/api/auth/profile', {
-        method: 'PUT',
-        body: JSON.stringify({ plan }),
-      });
-      onProfileUpdated(res.user, res.profile);
-      setWsError(null);
-    } finally {
-      setSwitchingTier(null);
     }
   };
 
@@ -390,17 +380,24 @@ export function AppShell({
                       })}
                     </div>
                     <div className="mt-2 border-t border-slate-100 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setWsDropdownOpen(false);
-                          setCreateWsOpen(true);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#F97316] hover:bg-[#FFEDD5]/50"
-                      >
-                        <Plus className="h-4 w-4" />
-                        <span>Buat Workspace Baru</span>
-                      </button>
+                      {canCreateWorkspace ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewWsType(availableWorkspaceTypes[0]);
+                            setWsDropdownOpen(false);
+                            setCreateWsOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#F97316] hover:bg-[#FFEDD5]/50"
+                        >
+                          <Plus className="h-4 w-4" />
+                          <span>Buat Workspace Baru</span>
+                        </button>
+                      ) : (
+                        <p className="px-3 py-2 text-xs text-[#77748A]">
+                          Batas workspace paket {currentTier.tierLabel} sudah tercapai.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </>
@@ -575,6 +572,11 @@ export function AppShell({
 
         {/* Main Viewport */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto pb-20 lg:pb-8">
+          {user.demoMode && (
+            <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+              Mode Demo Aktif — semua perubahan bersifat sementara dan tidak akan disimpan ke database.
+            </div>
+          )}
           {children}
         </main>
       </div>
@@ -583,7 +585,7 @@ export function AppShell({
       <ModalDialog
         open={createWsOpen}
         title="Buat Workspace Baru"
-        subtitle="Tambahkan workspace Personal, Bisnis, Organisasi, atau Komunitas baru dalam satu akun."
+        subtitle="Tambahkan workspace Personal, Bisnis, atau Organisasi baru dalam satu akun."
         onClose={() => setCreateWsOpen(false)}
       >
         <form onSubmit={handleCreateWorkspace} className="space-y-4">
@@ -595,7 +597,7 @@ export function AppShell({
           <div>
             <label className="block text-xs font-semibold text-[#171329] mb-1">Tipe Workspace</label>
             <div className="grid grid-cols-2 gap-2">
-              {(['personal', 'business', 'organization', 'community'] as WorkspaceType[]).map((t) => (
+              {availableWorkspaceTypes.map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -619,7 +621,7 @@ export function AppShell({
               className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div>
             <div>
               <label className="block text-xs font-semibold text-[#171329] mb-1">Industri / Fokus</label>
               <input
@@ -627,19 +629,6 @@ export function AppShell({
                 onChange={(e) => setNewWsIndustry(e.target.value)}
                 className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#171329] mb-1">Mata Uang</label>
-              <select
-                value={newWsCurrency}
-                onChange={(e) => setNewWsCurrency(e.target.value)}
-                className="w-full rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-2 text-sm"
-              >
-                <option value="USD">USD</option>
-                <option value="IDR">IDR</option>
-                <option value="EUR">EUR</option>
-                <option value="SGD">SGD</option>
-              </select>
             </div>
           </div>
           <div>
@@ -745,10 +734,14 @@ export function AppShell({
       <ModalDialog
         open={tiersOpen}
         title="Skala Kapabilitas Ekosistem SATURIA"
-        subtitle="Seluruh tingkatan skala tersedia 100% gratis untuk mendukung kasus UMKM Kecil, Menengah, Besar, hingga Korporasi & Instansi."
+        subtitle="Tingkat paket ditentukan saat pendaftaran dan tidak dapat diubah setelah akun dibuat."
         onClose={() => setTiersOpen(false)}
       >
         <div className="space-y-3">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+            Untuk memilih tingkat lain, hubungi admin agar akun beserta seluruh datanya dihapus. Setelah itu, daftar
+            ulang dengan email yang sama dan pilih tingkat yang baru.
+          </p>
           {FEATURE_TIERS.map((tier) => {
             const active = user.plan === tier.id;
             return (
@@ -765,21 +758,21 @@ export function AppShell({
                     </p>
                     <p className="text-xs text-[#77748A]">{tier.audience}</p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={active || switchingTier !== null}
-                    onClick={() => handleSwitchTier(tier.id)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold shrink-0 ${
-                      active
-                        ? 'bg-[#6D28D9] text-white'
-                        : 'bg-[#FFEDD5] text-[#F97316] hover:bg-[#F97316] hover:text-white'
-                    }`}
-                  >
-                    {active ? 'Aktif' : switchingTier === tier.id ? 'Mengalihkan...' : 'Aktifkan Mode'}
-                  </button>
+                  {active && (
+                    <span className="rounded-full bg-[#EDE9FE] px-3 py-1.5 text-xs font-semibold text-[#3B0764]">
+                      Paket akun ini
+                    </span>
+                  )}
                 </div>
                 <p className="mt-2 rounded-lg bg-[#FAF9FF] px-3 py-2 text-xs text-[#3B0764]">
                   {tier.solvedCase}
+                </p>
+                <p className="mt-2 text-xs font-semibold text-[#3B0764]">
+                  {tier.maxWorkspaces === null ? 'Workspace tanpa batas' : `Maks. ${tier.maxWorkspaces} workspace`}
+                  {' · '}
+                  {tier.teamManagement
+                    ? `Maks. ${tier.maxMembersPerWorkspace} anggota/workspace`
+                    : '1 pengguna, tanpa fitur tim'}
                 </p>
                 <ul className="mt-2.5 space-y-1 text-xs text-[#77748A]">
                   {tier.limits.map((lim) => (
