@@ -6,30 +6,12 @@ import type { Permission, User, Workspace, WorkspaceMember } from './types.ts';
 
 export const SESSION_COOKIE_NAME = 'saturia_sid';
 
-const demoSessions = new Map<string, { user: User; expiresAt: number }>();
-
-export function createDemoSession(user: User, ttlSeconds = 12 * 60 * 60): string {
-  const token = `demo_${generateToken(32)}`;
-  demoSessions.set(token, { user, expiresAt: Date.now() + ttlSeconds * 1000 });
-  return token;
-}
-
-export function revokeDemoSession(token: string): void {
-  demoSessions.delete(token);
+export function createDemoSession(): string {
+  return `demo_${generateToken(32)}`;
 }
 
 export function isDemoSessionToken(token: string): boolean {
-  return demoSessions.has(token);
-}
-
-export function getDemoSession(token: string): { user: User; expiresAt: number } | null {
-  const session = demoSessions.get(token);
-  if (!session) return null;
-  if (session.expiresAt < Date.now()) {
-    demoSessions.delete(token);
-    return null;
-  }
-  return session;
+  return token.startsWith('demo_');
 }
 
 export function hashPassword(password: string, existingSalt?: string): { hash: string; salt: string } {
@@ -141,21 +123,6 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
       return;
     }
 
-    const demoSession = getDemoSession(token);
-    if (demoSession) {
-      const isLogout = req.path.endsWith('/logout') || req.originalUrl.endsWith('/auth/logout');
-      if (isMutatingMethod(req.method) && !isLogout) {
-        res.status(403).json({
-          error: 'Mode demo bersifat baca saja. Perubahan tidak disimpan ke database.',
-        });
-        return;
-      }
-      req.authUser = demoSession.user;
-      req.authToken = token;
-      next();
-      return;
-    }
-
     const db = await readStore();
     const session = db.sessions.find((s) => s.token === token);
     if (!session) {
@@ -173,6 +140,14 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
     const user = db.users.find((u) => u.id === session.userId);
     if (!user || user.status !== 'active') {
       res.status(403).json({ error: 'Akun tidak tersedia atau sedang ditangguhkan.' });
+      return;
+    }
+
+    const isLogout = req.path.endsWith('/logout') || req.originalUrl.endsWith('/auth/logout');
+    if (isDemoSessionToken(token) && isMutatingMethod(req.method) && !isLogout) {
+      res.status(403).json({
+        error: 'Mode demo bersifat baca saja. Perubahan tidak disimpan ke database.',
+      });
       return;
     }
 

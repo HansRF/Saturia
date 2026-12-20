@@ -878,11 +878,25 @@ function createInitialSeed(): SaturiaDatabase {
 }
 
 
-/** Membuat data demo (akun demo@saturia.io dst). Hanya dipakai bila SEED_DEMO_DATA=true atau `npm run db:seed`. */
+/** Membuat data contoh untuk akun demo@saturia.io. */
 export { createInitialSeed };
 
 export async function readStore(): Promise<SaturiaDatabase> {
   return dbRead();
+}
+
+export async function ensureDemoData(): Promise<void> {
+  const current = await dbRead();
+  const seed = createInitialSeed();
+  const hasDemoUser = current.users.some((user) => user.id === 'usr_demo_01');
+  const hasDemoWorkspace = current.workspaces.some((workspace) => workspace.id === 'ws_demo_business');
+  const hasDemoMembership = current.workspaceMembers.some(
+    (membership) => membership.userId === 'usr_demo_01' && membership.workspaceId === 'ws_demo_business',
+  );
+
+  if (!hasDemoUser || !hasDemoWorkspace || !hasDemoMembership) {
+    await dbImportAll(seed);
+  }
 }
 
 export async function mutateStore<T>(mutator: (db: SaturiaDatabase) => T | Promise<T>): Promise<T> {
