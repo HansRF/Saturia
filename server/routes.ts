@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express, { type Express } from 'express';
 import {
   clearSessionCookie,
+  createDemoSession,
   generateToken,
   hashPassword,
   requireAuth,
@@ -11,9 +12,13 @@ import {
   sanitizeUser,
   setSessionCookie,
   verifyPassword,
+  revokeDemoSession,
   type AuthedRequest,
 } from './auth.ts';
+import { sendPasswordResetEmail, sendVerificationEmail } from './email.ts';
 import { getAllowedRolesForWorkspace, getPermissionsForRole, ROLE_MATRIX_SUMMARY } from './rbac.ts';
+import { getTierMeta } from '../src/lib/tiers.ts';
+import { formatIDR } from '../src/lib/currency.ts';
 import { makeId, mutateStore, readStore } from './store.ts';
 import type {
   OrderStatus,
@@ -24,6 +29,8 @@ import type {
   WorkspaceRole,
   WorkspaceType,
 } from './types.ts';
+
+const SUBSCRIPTION_PLANS: SubscriptionPlan[] = ['free', 'personal_pro', 'business', 'enterprise'];
 
 function slugify(input: string): string {
   return (
@@ -93,9 +100,30 @@ export function registerApiRoutes(app: Express) {
   // AUTHENTICATION ROUTES
   // =========================================================================
 
+  router.post('/auth/demo', async (_req, res) => {
+    const now = new Date().toISOString();
+    const demoUser = {
+      id: 'usr_demo_01',
+      fullName: 'Nadia Kusuma',
+      email: 'demo@saturia.io',
+      passwordHash: '',
+      passwordSalt: '',
+      platformRole: 'user' as const,
+      emailVerified: true,
+      onboardingCompleted: true,
+      primaryPurpose: 'operasional',
+      plan: 'business' as const,
+      status: 'active' as const,
+      createdAt: now,
+    };
+    const token = createDemoSession(demoUser, 12 * 60 * 60);
+    setSessionCookie(res, token, 12 * 60 * 60);
+    res.json({ token, user: { ...sanitizeUser(demoUser), demoMode: true } });
+  });
+
   router.post('/auth/register', async (req, res) => {
     try {
-      const { fullName, email, password, confirmPassword } = req.body ?? {};
+      const { fullName, email, password, confirmPassword, plan } = req.body ?? {};
       const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
       const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
@@ -115,6 +143,11 @@ export function registerApiRoutes(app: Express) {
         res.status(400).json({ error: 'Konfirmasi kata sandi tidak cocok.' });
         return;
       }
+      if (plan !== undefined && (typeof plan !== 'string' || !SUBSCRIPTION_PLANS.includes(plan as SubscriptionPlan))) {
+        res.status(400).json({ error: 'Tingkat paket yang dipilih tidak valid.' });
+        return;
+      }
+      const initialPlan = (plan ?? 'free') as SubscriptionPlan;
 
       const result = await mutateStore((db) => {
         if (db.users.some((u) => u.email === cleanEmail)) {
@@ -132,7 +165,7 @@ export function registerApiRoutes(app: Express) {
           platformRole: 'user' as const,
           emailVerified: false,
           onboardingCompleted: false,
-          plan: 'free' as SubscriptionPlan,
+          plan: initialPlan,
           status: 'active' as const,
           createdAt: now,
         };
@@ -182,11 +215,11 @@ export function registerApiRoutes(app: Express) {
         res.status(409).json({ error: 'Akun dengan email ini sudah terdaftar.' });
         return;
       }
+      void sendVerificationEmail(cleanEmail, result.verificationCode);
 
       res.status(201).json({
         token: result.token,
         user: sanitizeUser(result.user),
-        verificationCodePreview: result.verificationCode,
       });
     } catch (err) {
       console.error('Register error:', err);
@@ -244,6 +277,7 @@ export function registerApiRoutes(app: Express) {
       const authHeader = req.headers.authorization;
       const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
       if (bearer) {
+        revokeDemoSession(bearer);
         await mutateStore((db) => {
           db.sessions = db.sessions.filter((s) => s.token !== bearer);
         });
@@ -265,9 +299,11 @@ export function registerApiRoutes(app: Express) {
       const workspaces = memberships
         .map((m) => {
           const ws = db.workspaces.find((w) => w.id === m.workspaceId && w.status !== 'archived');
-          if (!ws) return null;
+          if (!ws || ws.type === 'community') return null;
           return {
             ...ws,
+            currency: 'IDR',
+            ownerPlan: db.users.find((u) => u.id === ws.ownerId)?.plan ?? 'free',
             role: m.role,
             department: m.department ?? null,
             permissions: getPermissionsForRole(ws.type, m.role),
@@ -329,7 +365,8 @@ export function registerApiRoutes(app: Express) {
           expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         });
       });
-      res.json({ ok: true, verificationCodePreview: code });
+      void sendVerificationEmail(email, code);
+      res.json({ ok: true, message: 'Kode verifikasi baru telah dikirim ke email Anda.' });
     } catch (err) {
       console.error('Resend verification error:', err);
       res.status(500).json({ error: 'Tidak dapat mengirim ulang kode verifikasi.' });
@@ -344,7 +381,6 @@ export function registerApiRoutes(app: Express) {
         res.status(400).json({ error: 'Silakan masukkan alamat email Anda.' });
         return;
       }
-      let previewToken: string | undefined;
       await mutateStore((db) => {
         const user = db.users.find((u) => u.email === cleanEmail);
         if (!user) return;
@@ -355,12 +391,11 @@ export function registerApiRoutes(app: Express) {
           token,
           expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         });
-        previewToken = token;
+        void sendPasswordResetEmail(cleanEmail, token);
       });
       res.json({
         ok: true,
         message: 'Jika akun terdaftar dengan email tersebut, kode atur ulang kata sandi telah dibuat.',
-        resetTokenPreview: previewToken,
       });
     } catch (err) {
       console.error('Forgot password error:', err);
@@ -412,10 +447,19 @@ export function registerApiRoutes(app: Express) {
     try {
       const { fullName, headline, bio, phone, location, timezone, primaryPurpose, onboardingCompleted, plan } =
         req.body ?? {};
+      if (plan !== undefined && (typeof plan !== 'string' || !SUBSCRIPTION_PLANS.includes(plan as SubscriptionPlan))) {
+        res.status(400).json({ error: 'Tingkat paket yang dipilih tidak valid.' });
+        return;
+      }
 
       const updated = await mutateStore((db) => {
         const user = db.users.find((u) => u.id === req.authUser!.id);
         if (!user) return null;
+        if (typeof plan === 'string' && plan !== user.plan) {
+          return {
+            error: 'Tingkat paket terkunci setelah pendaftaran. Hubungi admin untuk menghapus akun dan data sebelum mendaftar ulang.',
+          };
+        }
         if (typeof fullName === 'string' && fullName.trim().length >= 2) {
           user.fullName = fullName.trim();
         }
@@ -425,10 +469,6 @@ export function registerApiRoutes(app: Express) {
         if (typeof onboardingCompleted === 'boolean') {
           user.onboardingCompleted = onboardingCompleted;
         }
-        if (typeof plan === 'string' && ['free', 'personal_pro', 'business', 'enterprise'].includes(plan)) {
-          user.plan = plan as SubscriptionPlan;
-        }
-
         let profile = db.profiles.find((p) => p.userId === user.id);
         if (!profile) {
           profile = {
@@ -453,6 +493,10 @@ export function registerApiRoutes(app: Express) {
         return { user: sanitizeUser(user), profile };
       });
 
+      if (updated && 'error' in updated) {
+        res.status(409).json({ error: updated.error });
+        return;
+      }
       res.json(updated);
     } catch (err) {
       console.error('Profile update error:', err);
@@ -551,7 +595,7 @@ export function registerApiRoutes(app: Express) {
             slug: `platform-ops-${wsId.slice(-4)}`,
             type: 'organization',
             description: 'Workspace tata kelola platform, operasional, dan administrasi.',
-            currency: 'USD',
+            currency: 'IDR',
             industry: 'Tata Kelola Platform',
             ownerId: adminUser.id,
             verificationStatus: 'verified',
@@ -637,11 +681,19 @@ export function registerApiRoutes(app: Express) {
   router.patch('/admin/users/:uid', requireAuth, requireSuperAdmin, async (req: AuthedRequest, res) => {
     const { status, plan } = req.body ?? {};
     const uid = String(req.params.uid);
+    if (plan !== undefined && (typeof plan !== 'string' || !SUBSCRIPTION_PLANS.includes(plan as SubscriptionPlan))) {
+      res.status(400).json({ error: 'Tingkat paket yang dipilih tidak valid.' });
+      return;
+    }
     const updated = await mutateStore((db) => {
       const target = db.users.find((u) => u.id === uid);
       if (!target) return null;
+      if (typeof plan === 'string' && plan !== target.plan) {
+        return {
+          error: 'Tingkat paket terkunci setelah pendaftaran. Hapus akun beserta datanya sebelum pengguna mendaftar ulang.',
+        };
+      }
       if (status === 'active' || status === 'suspended') target.status = status;
-      if (['free', 'personal_pro', 'business', 'enterprise'].includes(plan)) target.plan = plan;
       addAudit(
         db,
         null,
@@ -652,13 +704,17 @@ export function registerApiRoutes(app: Express) {
         uid,
         `Memperbarui pengguna ${target.email} (status=${target.status}, tingkat=${target.plan}).`,
       );
-      return sanitizeUser(target);
+      return { user: sanitizeUser(target) };
     });
     if (!updated) {
       res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
       return;
     }
-    res.json({ user: updated });
+    if ('error' in updated) {
+      res.status(409).json({ error: updated.error });
+      return;
+    }
+    res.json(updated);
   });
 
   router.get('/admin/workspaces', requireAuth, requireSuperAdmin, async (_req, res) => {
@@ -784,9 +840,11 @@ export function registerApiRoutes(app: Express) {
       .filter((m) => m.userId === userId)
       .map((m) => {
         const ws = db.workspaces.find((w) => w.id === m.workspaceId && w.status !== 'archived');
-        if (!ws) return null;
+        if (!ws || ws.type === 'community') return null;
         return {
           ...ws,
+          currency: 'IDR',
+          ownerPlan: db.users.find((u) => u.id === ws.ownerId)?.plan ?? 'free',
           role: m.role,
           department: m.department ?? null,
           permissions: getPermissionsForRole(ws.type, m.role),
@@ -798,9 +856,9 @@ export function registerApiRoutes(app: Express) {
 
   router.post('/workspaces', requireAuth, async (req: AuthedRequest, res) => {
     try {
-      const { name, type, description, currency, industry, completeOnboarding } = req.body ?? {};
+      const { name, type, description, industry, completeOnboarding } = req.body ?? {};
       const cleanName = typeof name === 'string' ? name.trim() : '';
-      const validTypes: WorkspaceType[] = ['personal', 'business', 'organization', 'community'];
+      const validTypes: WorkspaceType[] = ['personal', 'business', 'organization'];
       if (!cleanName || cleanName.length < 2) {
         res.status(400).json({ error: 'Nama workspace minimal harus 2 karakter.' });
         return;
@@ -811,6 +869,28 @@ export function registerApiRoutes(app: Express) {
       }
 
       const created = await mutateStore((db) => {
+        const owner = db.users.find((u) => u.id === req.authUser!.id);
+        if (!owner) return { error: 'Akun pemilik tidak ditemukan.' };
+        const tier = getTierMeta(owner.plan);
+        const ownedWorkspaces = db.workspaces.filter(
+          (workspace) => workspace.ownerId === owner.id && workspace.status !== 'archived',
+        );
+        if (
+          owner.platformRole !== 'super_admin' &&
+          (!tier.workspaceTypes.includes(type) ||
+            (tier.maxWorkspaces !== null && ownedWorkspaces.length >= tier.maxWorkspaces))
+        ) {
+          return {
+            error: `${tier.tierLabel} hanya mengizinkan ${tier.workspaceTypes.map((workspaceType) => workspaceType).join(', ')} dan maksimal ${tier.maxWorkspaces ?? 'tanpa batas'} workspace.`,
+          };
+        }
+        if (
+          owner.platformRole !== 'super_admin' &&
+          tier.maxWorkspaces !== null &&
+          ownedWorkspaces.some((workspace) => workspace.type === type)
+        ) {
+          return { error: `Workspace ${type} sudah dibuat pada paket ini.` };
+        }
         const now = new Date().toISOString();
         const wid = makeId('ws');
         const ws = {
@@ -819,7 +899,7 @@ export function registerApiRoutes(app: Express) {
           slug: `${slugify(cleanName)}-${wid.slice(-4)}`,
           type: type as WorkspaceType,
           description: typeof description === 'string' ? description.trim() : '',
-          currency: typeof currency === 'string' && currency.trim() ? currency.trim().toUpperCase() : 'USD',
+          currency: 'IDR',
           industry: typeof industry === 'string' ? industry.trim() : 'Umum',
           ownerId: req.authUser!.id,
           verificationStatus: 'unverified' as const,
@@ -892,14 +972,21 @@ export function registerApiRoutes(app: Express) {
         );
 
         return {
+          workspace: {
           ...ws,
+          ownerPlan: owner.plan,
           role: 'owner' as WorkspaceRole,
           department: null,
           permissions: getPermissionsForRole(ws.type, 'owner'),
+          },
         };
       });
 
-      res.status(201).json({ workspace: created });
+      if ('error' in created) {
+        res.status(403).json({ error: created.error });
+        return;
+      }
+      res.status(201).json(created);
     } catch (err) {
       console.error('Create workspace error:', err);
       res.status(500).json({ error: 'Tidak dapat membuat workspace.' });
@@ -912,13 +999,13 @@ export function registerApiRoutes(app: Express) {
     requireWorkspaceMember,
     requirePermission('workspace:manage'),
     async (req: AuthedRequest, res) => {
-      const { name, description, currency, industry, requestVerification } = req.body ?? {};
+      const { name, description, industry, requestVerification } = req.body ?? {};
       const wid = req.workspace!.id;
       const updated = await mutateStore((db) => {
         const ws = db.workspaces.find((w) => w.id === wid)!;
         if (typeof name === 'string' && name.trim().length >= 2) ws.name = name.trim();
         if (typeof description === 'string') ws.description = description.trim();
-        if (typeof currency === 'string' && currency.trim()) ws.currency = currency.trim().toUpperCase();
+        ws.currency = 'IDR';
         if (typeof industry === 'string') ws.industry = industry.trim();
         if (requestVerification === true && ws.verificationStatus !== 'verified') {
           ws.verificationStatus = 'pending';
@@ -967,8 +1054,14 @@ export function registerApiRoutes(app: Express) {
   router.get('/workspaces/:wid/members', requireAuth, requireWorkspaceMember, async (req: AuthedRequest, res) => {
     const db = await readStore();
     const wid = req.workspace!.id;
-    const members = db.workspaceMembers
-      .filter((m) => m.workspaceId === wid)
+    const workspaceOwner = db.users.find((u) => u.id === req.workspace!.ownerId);
+    const tier = getTierMeta(workspaceOwner?.plan ?? 'free');
+    const visibleMembers = db.workspaceMembers.filter(
+      (member) =>
+        member.workspaceId === wid &&
+        (tier.teamManagement || member.userId === req.authUser!.id),
+    );
+    const members = visibleMembers
       .map((m) => {
         const u = db.users.find((usr) => usr.id === m.userId);
         return {
@@ -977,10 +1070,14 @@ export function registerApiRoutes(app: Express) {
           email: u?.email ?? '',
         };
       });
-    const invitations = db.invitations.filter((i) => i.workspaceId === wid && i.status === 'pending');
+    const invitations = tier.teamManagement
+      ? db.invitations.filter((i) => i.workspaceId === wid && i.status === 'pending')
+      : [];
     res.json({
       members,
       invitations,
+      memberLimit: tier.maxMembersPerWorkspace,
+      ownerPlan: workspaceOwner?.plan ?? 'free',
       allowedRoles: getAllowedRolesForWorkspace(req.workspace!.type),
       roleMatrix: ROLE_MATRIX_SUMMARY,
     });
@@ -1006,7 +1103,30 @@ export function registerApiRoutes(app: Express) {
       }
 
       const out = await mutateStore((db) => {
+        const owner = db.users.find((u) => u.id === req.workspace!.ownerId);
+        const tier = getTierMeta(owner?.plan ?? 'free');
+        if (!tier.teamManagement || !tier.maxMembersPerWorkspace) {
+          return { error: 'Paket workspace ini tidak mendukung pengelolaan anggota.' };
+        }
+        const currentSeats =
+          db.workspaceMembers.filter((member) => member.workspaceId === wid).length +
+          db.invitations.filter(
+            (invitation) => invitation.workspaceId === wid && invitation.status === 'pending',
+          ).length;
+        if (currentSeats >= tier.maxMembersPerWorkspace) {
+          return { error: `Batas ${tier.maxMembersPerWorkspace} anggota (termasuk pemilik) sudah tercapai.` };
+        }
         const existingUser = db.users.find((u) => u.email === cleanEmail);
+        if (
+          db.invitations.some(
+            (invitation) =>
+              invitation.workspaceId === wid &&
+              invitation.email === cleanEmail &&
+              invitation.status === 'pending',
+          )
+        ) {
+          return { error: 'Undangan untuk email ini masih menunggu jawaban.' };
+        }
         if (existingUser) {
           const alreadyMember = db.workspaceMembers.some(
             (m) => m.workspaceId === wid && m.userId === existingUser.id,
@@ -2159,7 +2279,7 @@ export function registerApiRoutes(app: Express) {
         createdAt: new Date().toISOString(),
       };
       db.transactions.unshift(item);
-      addAudit(db, req.workspace!.id, req.authUser!.id, req.authUser!.email, 'TRANSACTION_CREATED', 'transaction', item.id, `Mencatat ${item.type === 'income' ? 'pemasukan' : 'pengeluaran'} $${item.amount} (${item.category}).`);
+      addAudit(db, req.workspace!.id, req.authUser!.id, req.authUser!.email, 'TRANSACTION_CREATED', 'transaction', item.id, `Mencatat ${item.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${formatIDR(item.amount)} (${item.category}).`);
       return item;
     });
     res.status(201).json({ transaction: txn });
@@ -2312,7 +2432,7 @@ export function registerApiRoutes(app: Express) {
       const margin = incomeTotal > 0 ? Math.round(((incomeTotal - expenseTotal) / incomeTotal) * 100) : 0;
       smartInsights.push({
         title: 'Margin Kas Operasional',
-        detail: `Arus kas bersih sebesar $${(incomeTotal - expenseTotal).toLocaleString('id-ID')} (margin ${margin}%) untuk periode yang dipilih.`,
+        detail: `Arus kas bersih sebesar ${formatIDR(incomeTotal - expenseTotal)} (margin ${margin}%) untuk periode yang dipilih.`,
         kind: incomeTotal >= expenseTotal ? 'positive' : 'attention',
       });
     }
@@ -2354,6 +2474,33 @@ export function registerApiRoutes(app: Express) {
   // =========================================================================
   // MARKETPLACE & INQUIRIES (PUBLIC + WORKSPACE)
   // =========================================================================
+
+  router.get('/public/stats', async (_req, res) => {
+    const db = await readStore();
+    const publicUsers = db.users.filter((user) => !user.id.startsWith('usr_demo_'));
+    const publicWorkspaces = db.workspaces.filter(
+      (workspace) =>
+        workspace.status === 'active' &&
+        workspace.type !== 'community' &&
+        !workspace.ownerId.startsWith('usr_demo_'),
+    );
+    const now = new Date();
+    const registrationsByMonth = Array.from({ length: 6 }, (_, index) => {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+      const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
+      const count = publicUsers.filter((user) => user.createdAt.slice(0, 7) === monthKey).length;
+      return {
+        label: new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(monthDate),
+        count,
+      };
+    });
+
+    res.json({
+      activeUsers: publicUsers.filter((user) => user.status === 'active').length,
+      activeWorkspaces: publicWorkspaces.length,
+      registrationsByMonth,
+    });
+  });
 
   router.get('/marketplace/listings', async (req, res) => {
     const db = await readStore();
