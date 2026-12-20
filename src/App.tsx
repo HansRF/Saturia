@@ -19,13 +19,12 @@ import { OnboardingPage } from './pages/OnboardingPage.tsx';
 import { AdminPanelPage } from './pages/dashboard/AdminPanelPage.tsx';
 import { AnalyticsModule } from './pages/dashboard/AnalyticsModule.tsx';
 import { BusinessModule } from './pages/dashboard/BusinessModule.tsx';
-import { CommunityModule } from './pages/dashboard/CommunityModule.tsx';
 import { DashboardOverview } from './pages/dashboard/DashboardOverview.tsx';
 import { FinanceModule } from './pages/dashboard/FinanceModule.tsx';
 import { InventoryModule } from './pages/dashboard/InventoryModule.tsx';
-import { MarketplaceModule } from './pages/dashboard/MarketplaceModule.tsx';
 import { ProductivityModule } from './pages/dashboard/ProductivityModule.tsx';
 import { WorkspaceSettingsModule } from './pages/dashboard/WorkspaceSettingsModule.tsx';
+import { getTierMeta } from './lib/tiers.ts';
 
 type AppView = 'landing' | 'auth' | 'onboarding' | 'app';
 
@@ -45,9 +44,12 @@ function getDefaultSectionForWorkspace(ws: WorkspaceSummary, user: AuthUser): Ap
 
 function isSectionVisibleForWorkspace(section: AppSection, ws: WorkspaceSummary, user: AuthUser): boolean {
   if (section === 'admin') return user.platformRole === 'super_admin';
+  if (section === 'settings') {
+    const plan = ws.ownerId === user.id ? user.plan : (ws.ownerPlan ?? user.plan);
+    return getTierMeta(plan).teamManagement;
+  }
   if (section === 'business') return ws.type === 'business' || ws.type === 'organization';
   if (section === 'inventory') return ws.type === 'business';
-  if (section === 'finance') return ws.type !== 'community';
   return true;
 }
 
@@ -300,10 +302,6 @@ export default function App() {
         {safeSection === 'finance' && (
           <FinanceModule workspace={activeWorkspace} searchQuery={searchQuery} />
         )}
-        {safeSection === 'marketplace' && (
-          <MarketplaceModule user={user} workspace={activeWorkspace} searchQuery={searchQuery} />
-        )}
-        {safeSection === 'community' && <CommunityModule workspace={activeWorkspace} />}
         {safeSection === 'analytics' && (
           <AnalyticsModule
             workspace={activeWorkspace}

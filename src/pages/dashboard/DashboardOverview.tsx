@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  CalendarClock,
   CheckCircle2,
   FolderKanban,
   Lightbulb,
@@ -16,6 +15,8 @@ import { apiFetch } from '../../lib/api.ts';
 import type { AuditLogItem, AuthUser, NotificationItem, Task, WorkspaceSummary } from '../../types/saturia.ts';
 import type { AppSection } from '../../components/AppShell.tsx';
 import { BarComparisonChart } from '../../components/Charts.tsx';
+import { formatIDR } from '../../lib/currency.ts';
+import { getTierMeta } from '../../lib/tiers.ts';
 import { AnimatedNumber } from '../../components/MotionPrimitives.tsx';
 
 interface DashboardPayload {
@@ -103,6 +104,7 @@ export function DashboardOverview({
 
   const m = data.metrics;
   const type = workspace.type;
+  const tier = getTierMeta(workspace.ownerId === user.id ? user.plan : (workspace.ownerPlan ?? user.plan));
 
   const typeLabels: Record<string, string> = {
     personal: 'Personal',
@@ -136,8 +138,8 @@ export function DashboardOverview({
         ]
       : type === 'business'
         ? [
-            { label: 'Total Pemasukan Unit', value: m.totalIncome, prefix: '$', icon: Wallet, accent: 'purple' },
-            { label: 'Total Pengeluaran Unit', value: m.totalExpenses, prefix: '$', icon: Wallet, accent: 'orange' },
+            { label: 'Total Pemasukan Unit', value: m.totalIncome, prefix: 'Rp ', icon: Wallet, accent: 'purple' },
+            { label: 'Total Pengeluaran Unit', value: m.totalExpenses, prefix: 'Rp ', icon: Wallet, accent: 'orange' },
             { label: 'Permintaan Kerja', value: m.totalOrders, prefix: '', icon: ShoppingCart, accent: 'purple' },
             { label: 'Peringatan Stok Menipis', value: m.lowStockCount, prefix: '', icon: Package, accent: 'orange' },
           ]
@@ -149,10 +151,10 @@ export function DashboardOverview({
               { label: 'Tugas Terbuka', value: m.totalActiveTasks, prefix: '', icon: CheckCircle2, accent: 'orange' },
             ]
           : [
-              { label: 'Anggota Komunitas', value: m.memberCount, prefix: '', icon: Users, accent: 'purple' },
-              { label: 'Acara Mendatang', value: m.eventsCount, prefix: '', icon: CalendarClock, accent: 'orange' },
-              { label: 'Diskusi', value: m.discussionsCount, prefix: '', icon: Lightbulb, accent: 'purple' },
-              { label: 'Tugas Aktif', value: m.totalActiveTasks, prefix: '', icon: CheckCircle2, accent: 'orange' },
+              { label: 'Anggota Tim', value: m.memberCount, prefix: '', icon: Users, accent: 'purple' },
+              { label: 'Departemen', value: m.departmentCount, prefix: '', icon: FolderKanban, accent: 'orange' },
+              { label: 'Proyek Aktif', value: m.activeProjects, prefix: '', icon: FolderKanban, accent: 'purple' },
+              { label: 'Tugas Terbuka', value: m.totalActiveTasks, prefix: '', icon: CheckCircle2, accent: 'orange' },
             ];
 
   return (
@@ -199,17 +201,42 @@ export function DashboardOverview({
               <span>Catat Transaksi</span>
             </button>
           )}
-          {type === 'community' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('community')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2 text-xs font-semibold text-white hover:bg-orange-600 whitespace-nowrap"
-            >
-              <span>Buat Acara</span>
-            </button>
-          )}
         </div>
       </div>
+
+      <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6" aria-labelledby="quick-guide-title">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 id="quick-guide-title" className="font-display text-base font-bold text-[#171329]">
+              Cara mulai menggunakan workspace ini
+            </h2>
+            <p className="mt-1 text-xs text-[#77748A]">
+              Paket {tier.tierLabel}: {tier.name} · Data yang Anda catat tersimpan di {workspace.name}.
+            </p>
+          </div>
+          <span className="rounded-full bg-[#EDE9FE] px-3 py-1 text-xs font-semibold text-[#3B0764]">
+            {tier.teamManagement
+              ? `Maks. ${tier.maxMembersPerWorkspace} anggota`
+              : 'Untuk penggunaan pribadi'}
+          </span>
+        </div>
+        <ol className="mt-4 grid grid-cols-1 gap-3 text-xs text-[#77748A] sm:grid-cols-3">
+          <li className="rounded-xl bg-[#FAF9FF] p-3">
+            <strong className="block text-[#171329]">1. Catat pekerjaan</strong>
+            Tambahkan tugas atau transaksi agar ringkasan mulai terisi.
+          </li>
+          <li className="rounded-xl bg-[#FAF9FF] p-3">
+            <strong className="block text-[#171329]">2. Cek perkembangannya</strong>
+            Gunakan angka di dasbor untuk melihat hal yang sudah selesai dan yang perlu perhatian.
+          </li>
+          {tier.teamManagement && (
+            <li className="rounded-xl bg-[#FAF9FF] p-3">
+              <strong className="block text-[#171329]">3. Ajak tim</strong>
+              Undang rekan melalui menu Tim & Pengaturan. Batas anggota termasuk pemilik.
+            </li>
+          )}
+        </ol>
+      </section>
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -242,7 +269,7 @@ export function DashboardOverview({
           <div>
             <p className="text-xs text-[#77748A]">Arus Kas Bersih</p>
             <p className="mt-1 font-mono font-bold text-[#171329] tabular-nums">
-              ${m.netCashFlow.toLocaleString()}
+              {formatIDR(m.netCashFlow)}
             </p>
           </div>
           <div>
@@ -252,12 +279,12 @@ export function DashboardOverview({
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#77748A]">Mitra Penerima</p>
+            <p className="text-xs text-[#77748A]">Pelanggan</p>
             <p className="mt-1 font-mono font-bold text-[#171329] tabular-nums">{m.totalCustomers}</p>
           </div>
           <div>
-            <p className="text-xs text-[#77748A]">Proposal Sinergi Terbuka</p>
-            <p className="mt-1 font-mono font-bold text-[#F97316] tabular-nums">{m.openInquiries}</p>
+            <p className="text-xs text-[#77748A]">Tugas Aktif</p>
+            <p className="mt-1 font-mono font-bold text-[#F97316] tabular-nums">{m.totalActiveTasks}</p>
           </div>
         </div>
       )}

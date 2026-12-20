@@ -4,6 +4,7 @@ import { apiFetch } from '../../lib/api.ts';
 import type { Budget, FinancialTransaction, ReceivablePayable, WorkspaceSummary } from '../../types/saturia.ts';
 import { BarComparisonChart, CashFlowLineChart, HorizontalBreakdownChart } from '../../components/Charts.tsx';
 import { AnimatedNumber, ModalDialog } from '../../components/MotionPrimitives.tsx';
+import { formatIDR } from '../../lib/currency.ts';
 
 interface FinancePayload {
   summary: {
@@ -188,25 +189,25 @@ export function FinanceModule({
         <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
           <p className="text-xs font-semibold text-[#77748A]">Total Pemasukan</p>
           <p className="mt-2 font-display text-2xl font-extrabold text-[#16A34A]">
-            <AnimatedNumber value={Math.round(data.summary.totalIncome)} prefix="$" />
+            <AnimatedNumber value={Math.round(data.summary.totalIncome)} prefix="Rp " />
           </p>
         </div>
         <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
           <p className="text-xs font-semibold text-[#77748A]">Total Pengeluaran</p>
           <p className="mt-2 font-display text-2xl font-extrabold text-[#F97316]">
-            <AnimatedNumber value={Math.round(data.summary.totalExpenses)} prefix="$" />
+            <AnimatedNumber value={Math.round(data.summary.totalExpenses)} prefix="Rp " />
           </p>
         </div>
         <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
           <p className="text-xs font-semibold text-[#77748A]">Arus Kas Bersih</p>
           <p className="mt-2 font-display text-2xl font-extrabold text-[#6D28D9]">
-            <AnimatedNumber value={Math.round(data.summary.netCashFlow)} prefix="$" />
+            <AnimatedNumber value={Math.round(data.summary.netCashFlow)} prefix="Rp " />
           </p>
         </div>
         <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
           <p className="text-xs font-semibold text-[#77748A]">Piutang / Utang Terbuka</p>
           <p className="mt-2 font-mono text-base font-bold text-[#171329] tabular-nums">
-            +${data.summary.openReceivables.toLocaleString()} / -${data.summary.openPayables.toLocaleString()}
+            +{formatIDR(data.summary.openReceivables)} / -{formatIDR(data.summary.openPayables)}
           </p>
         </div>
       </div>
@@ -300,7 +301,7 @@ export function FinanceModule({
                         t.type === 'income' ? 'text-[#16A34A]' : 'text-[#171329]'
                       }`}
                     >
-                      {t.type === 'income' ? '+' : '-'}${t.amount.toLocaleString()}
+                      {t.type === 'income' ? '+' : '-'}{formatIDR(t.amount)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {canWrite && (
@@ -350,7 +351,7 @@ export function FinanceModule({
                     />
                   </div>
                   <p className="font-mono text-xs text-[#77748A] tabular-nums">
-                    ${b.spent.toLocaleString()} terpakai dari batas ${b.limitAmount.toLocaleString()}
+                    {formatIDR(b.spent)} terpakai dari batas {formatIDR(b.limitAmount)}
                   </p>
                 </div>
               );
@@ -394,7 +395,7 @@ export function FinanceModule({
                     <td className="px-4 py-3 font-medium text-[#171329]">{r.counterparty}</td>
                     <td className="px-4 py-3 font-mono text-xs text-[#77748A] tabular-nums">{r.dueDate}</td>
                     <td className="px-4 py-3 text-right font-mono font-bold tabular-nums">
-                      ${r.amount.toLocaleString()}
+                      {formatIDR(r.amount)}
                     </td>
                     <td className="px-4 py-3 text-xs font-semibold">
                       <span className={r.status === 'settled' ? 'text-[#16A34A]' : 'text-[#F97316]'}>
@@ -453,7 +454,7 @@ export function FinanceModule({
               required
               value={tAmount}
               onChange={(e) => setTAmount(e.target.value)}
-              placeholder="Jumlah ($)"
+              placeholder="Jumlah (Rupiah)"
               className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm font-mono"
             />
           </div>
@@ -504,7 +505,7 @@ export function FinanceModule({
             required
             value={bLimit}
             onChange={(e) => setBLimit(e.target.value)}
-            placeholder="Batas bulanan ($)"
+            placeholder="Batas bulanan (Rupiah)"
             className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm font-mono"
           />
           <div className="flex justify-end gap-3">
@@ -543,7 +544,7 @@ export function FinanceModule({
               required
               value={rpAmount}
               onChange={(e) => setRpAmount(e.target.value)}
-              placeholder="Jumlah ($)"
+              placeholder="Jumlah (Rupiah)"
               className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm font-mono"
             />
             <input

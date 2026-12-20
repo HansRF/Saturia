@@ -31,9 +31,7 @@ export function AuthPages({
   const [rememberMe, setRememberMe] = useState(false);
 
   const [verifyCode, setVerifyCode] = useState('');
-  const [previewCode, setPreviewCode] = useState<string | null>(null);
   const [resetToken, setResetToken] = useState('');
-  const [previewResetToken, setPreviewResetToken] = useState<string | null>(null);
 
   const [adminTab, setAdminTab] = useState(false);
   const [adminStatus, setAdminStatus] = useState<{ claimed: boolean; envPasscodeConfigured: boolean } | null>(null);
@@ -69,27 +67,16 @@ export function AuthPages({
     }
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser; verificationCodePreview?: string }>(
+      const res = await apiFetch<{ token: string; user: AuthUser }>(
         '/api/auth/register',
         {
           method: 'POST',
-          body: JSON.stringify({ fullName, email, password, confirmPassword }),
+          body: JSON.stringify({ fullName, email, password, confirmPassword, plan: selectedTier }),
         },
       );
       setAuthToken(res.token);
-      let activeUser = res.user;
-      if (selectedTier !== 'free') {
-        const updated = await apiFetch<{ user: AuthUser }>('/api/auth/profile', {
-          method: 'PUT',
-          body: JSON.stringify({ plan: selectedTier }),
-        });
-        activeUser = updated.user;
-      }
-      if (res.verificationCodePreview) {
-        setPreviewCode(res.verificationCodePreview);
-      }
-      setEmail(activeUser.email);
-      onAuthSuccess(activeUser);
+      setEmail(res.user.email);
+      onAuthSuccess(res.user);
       onChangeMode('verify');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pendaftaran gagal.');
@@ -120,10 +107,7 @@ export function AuthPages({
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: 'demo@saturia.io', password: 'SaturiaDemo2026!', rememberMe: false }),
-      });
+      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/demo', { method: 'POST' });
       setAuthToken(res.token);
       onAuthSuccess(res.user);
     } catch (err) {
@@ -176,11 +160,10 @@ export function AuthPages({
   const handleResendCode = async () => {
     setError(null);
     try {
-      const res = await apiFetch<{ ok: boolean; verificationCodePreview?: string }>('/api/auth/resend-verification', {
+      await apiFetch<{ ok: boolean; message?: string }>('/api/auth/resend-verification', {
         method: 'POST',
       });
-      if (res.verificationCodePreview) setPreviewCode(res.verificationCodePreview);
-      setSuccessMsg('Kode verifikasi baru telah dibuat.');
+      setSuccessMsg('Kode verifikasi baru telah dikirim ke email Anda.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim ulang kode.');
     }
@@ -191,12 +174,11 @@ export function AuthPages({
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ message: string; resetTokenPreview?: string }>('/api/auth/forgot-password', {
+      const res = await apiFetch<{ message: string }>('/api/auth/forgot-password', {
         method: 'POST',
         body: JSON.stringify({ email }),
       });
       setSuccessMsg(res.message);
-      if (res.resetTokenPreview) setPreviewResetToken(res.resetTokenPreview);
       onChangeMode('reset');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim kode atur ulang.');
@@ -300,7 +282,7 @@ export function AuthPages({
             <div>
               <h1 className="font-display text-2xl font-bold text-[#171329]">Buat akun SATURIA Anda</h1>
               <p className="mt-1 text-sm text-[#77748A]">
-                Satu akun memberi Anda akses ke workspace Personal, Bisnis, Organisasi, dan Komunitas.
+                Pilih workspace sesuai kebutuhan. Data setiap usaha atau organisasi tetap terpisah.
               </p>
             </div>
             <div>
@@ -350,7 +332,7 @@ export function AuthPages({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#171329] mb-1">
-                Pilih Skala Kasus / Organisasi (100% Gratis)
+                Pilih tingkat paket (terkunci setelah akun dibuat)
               </label>
               <select
                 value={selectedTier}
@@ -432,7 +414,7 @@ export function AuthPages({
 
             <div className="border-t border-[#EDE9FE] pt-4">
               <p className="text-xs font-medium text-[#77748A] mb-2">
-                Ingin langsung mencoba simulasi workspace UMKM, Personal, Organisasi & Komunitas yang sudah terisi?
+                Ingin melihat contoh penggunaan SATURIA dengan data demo yang tidak mengubah data akun Anda?
               </p>
               <button
                 type="button"
@@ -564,11 +546,6 @@ export function AuthPages({
                 Masukkan kode verifikasi 6 digit untuk <strong>{currentUser?.email || email}</strong>.
               </p>
             </div>
-            {previewCode && (
-              <div className="rounded-xl border border-[#FFEDD5] bg-[#FFEDD5]/60 p-3 text-xs text-[#171329]">
-                Pratinjau kode verifikasi: <strong className="font-mono text-sm">{previewCode}</strong>
-              </div>
-            )}
             <input
               required
               value={verifyCode}
@@ -642,11 +619,6 @@ export function AuthPages({
               <h1 className="font-display text-2xl font-bold text-[#171329]">Buat kata sandi baru</h1>
               <p className="mt-1 text-sm text-[#77748A]">Masukkan kode atur ulang dan pilih kata sandi baru.</p>
             </div>
-            {previewResetToken && (
-              <div className="rounded-xl border border-[#FFEDD5] bg-[#FFEDD5]/60 p-3 text-xs text-[#171329]">
-                Pratinjau kode atur ulang: <strong className="font-mono text-sm">{previewResetToken}</strong>
-              </div>
-            )}
             <input
               required
               value={resetToken}

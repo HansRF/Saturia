@@ -4,27 +4,21 @@ import {
   ArrowRight,
   BarChart3,
   Briefcase,
-  Building2,
   Check,
   ChevronDown,
-  Globe,
-  Handshake,
   Layers,
   Package,
-  Search,
   ShieldCheck,
-  Sparkles,
-  Store,
-  Users,
   Wallet,
   Menu,
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { FEATURE_TIERS } from '../lib/tiers.ts';
-import type { MarketplaceListing, SubscriptionPlan } from '../types/saturia.ts';
+import type { SubscriptionPlan } from '../types/saturia.ts';
 import { EcosystemScene3D } from '../components/EcosystemScene3D.tsx';
-import { StatsScene3D, type StatPillarDatum } from '../components/StatsScene3D.tsx';
+import { UserGrowthChart } from '../components/Charts.tsx';
+import type { StatPillarDatum } from '../components/StatsScene3D.tsx';
 import { ModalDialog, RevealBlock, TiltCard3D } from '../components/MotionPrimitives.tsx';
 import { SaturiaLogo } from '../components/SaturiaLogo.tsx';
 
@@ -48,6 +42,12 @@ interface ScaleCaseStudy {
   mechanism: string;
   outcomeSummary: string;
   pillars: StatPillarDatum[];
+}
+
+interface PublicStats {
+  activeUsers: number;
+  activeWorkspaces: number;
+  registrationsByMonth: { label: string; count: number }[];
 }
 
 const SCALE_CASE_STUDIES: ScaleCaseStudy[] = [
@@ -269,14 +269,14 @@ const SCALE_CASE_STUDIES: ScaleCaseStudy[] = [
   },
 ];
 
-const MODULE_DESCRIPTIONS_3D: Record<string, { headline: string; solve: string }> = {
+const MODULE_DESCRIPTIONS: Record<string, { headline: string; solve: string }> = {
   Produktivitas: {
     headline: 'Papan Kanban, Target & Pelacakan Waktu',
     solve: 'Menjaga tim UMKM hingga instansi tetap fokus pada tenggat tanpa mencampur tugas pribadi dan organisasi.',
   },
   Operasional: {
     headline: 'Alur Kerja Unit, Pemasok & Pemenuhan',
-    solve: 'Menghubungkan permintaan kerja dengan mitra pemasok serta pelacakan status pemenuhan yang rapi.',
+    solve: 'Mencatat permintaan kerja, stok, pemasok, dan status pemenuhan dalam satu alur yang rapi.',
   },
   Keuangan: {
     headline: 'Buku Kas, Anggaran & Piutang/Utang',
@@ -285,14 +285,6 @@ const MODULE_DESCRIPTIONS_3D: Record<string, { headline: string; solve: string }
   Inventaris: {
     headline: 'Buku Besar Stok & Peringatan Minimum',
     solve: 'Menghitung otomatis pergerakan barang masuk/keluar dan mencegah kekosongan bahan baku mendadak.',
-  },
-  'Jejaring Mitra': {
-    headline: 'Direktori Kemitraan & Sinergi Pasok',
-    solve: 'Mempertemukan UMKM dengan pemasok, pendamping teknis, dan program kolaborasi instansi (non jual-beli).',
-  },
-  Komunitas: {
-    headline: 'Forum Pembinaan, Pengumuman & Lokakarya',
-    solve: 'Wadah resmi bagi asosiasi UMKM, koperasi, dan instansi untuk menyelenggarakan pelatihan serta diskusi.',
   },
 };
 
@@ -317,11 +309,11 @@ const ECOSYSTEM_MODULES = [
     icon: Briefcase,
     spanClass: 'lg:col-span-5',
     summary:
-      'Kelola profil unit kerja, daftar pemasok, mitra penerima, dan pemenuhan pesanan kerja secara terintegrasi.',
+      'Kelola profil usaha, daftar pelanggan dan pemasok, serta permintaan kerja dalam satu workspace.',
     details: [
       'Pemetaan pemasok lengkap dengan catatan waktu kirim (lead time) dan kategori pasok.',
       'Siklus pemenuhan kerja transparan (Menunggu, Diproses, Selesai, Dibatalkan).',
-      'Profil unit terverifikasi yang dapat tampil di Jejaring Kolaborasi Mitra.',
+      'Data operasional tetap berada di dalam workspace usaha Anda.',
     ],
     accent: 'orange',
   },
@@ -354,44 +346,16 @@ const ECOSYSTEM_MODULES = [
     accent: 'orange',
   },
   {
-    id: 'Jejaring Mitra',
-    title: 'Jejaring Kolaborasi Mitra',
-    icon: Handshake,
-    spanClass: 'lg:col-span-4',
-    summary:
-      'Direktori kemitraan B2B, pengadaan kolektif, dan pendampingan teknis antar-UMKM serta instansi—bukan etalase jual-beli ritel.',
-    details: [
-      'Fokus pada kemitraan bahan baku, sinergi distribusi, dan program pendampingan.',
-      'Pengajuan proposal kolaborasi terstruktur antar-workspace.',
-      'Status verifikasi organisasi yang dikelola langsung oleh admin platform.',
-    ],
-    accent: 'purple',
-  },
-  {
-    id: 'Komunitas',
-    title: 'Komunitas & Pembinaan Instansi',
-    icon: Users,
-    spanClass: 'lg:col-span-5',
-    summary:
-      'Bangun forum binaan, publikasikan pengumuman resmi, dan kelola pendaftaran lokakarya pengembangan kapasitas.',
-    details: [
-      'Diskusi tematik serta papan pengumuman terverifikasi.',
-      'Manajemen agenda pelatihan dengan kuota peserta dan pendaftaran satu klik.',
-      'Kontrol peran khusus Admin Komunitas dan Anggota.',
-    ],
-    accent: 'orange',
-  },
-  {
     id: 'Analitik',
-    title: 'Statistik 3D & Wawasan Cerdas',
+    title: 'Laporan & Wawasan',
     icon: BarChart3,
-    spanClass: 'lg:col-span-7',
+    spanClass: 'lg:col-span-12',
     summary:
-      'Visualisasi statistik interaktif 3D dan 2D lintas rentang waktu untuk membaca kesehatan operasional tanpa menebak-nebak.',
+      'Grafik sederhana untuk melihat tugas, proyek, dan kondisi keuangan berdasarkan catatan workspace.',
     details: [
-      'KPI adaptif sesuai tipe Workspace Personal, Bisnis/UMKM, Organisasi, atau Komunitas.',
-      'Wawasan berbasis aturan transparan yang dihitung dari data workspace nyata.',
-      'Pilar statistik 3D interaktif untuk memetakan progres tugas, arus kas, dan stok.',
+      'Pilih rentang waktu 7, 30, atau 90 hari.',
+      'Grafik memakai data yang benar-benar dicatat pada workspace Anda.',
+      'Penjelasan singkat membantu membaca angka dan menentukan langkah berikutnya.',
     ],
     accent: 'purple',
   },
@@ -400,28 +364,21 @@ const ECOSYSTEM_MODULES = [
 const FAQS = [
   {
     q: 'Apakah seluruh fitur dan tingkatan skala di SATURIA benar-benar gratis?',
-    a: 'Ya. Untuk mendukung pertumbuhan UMKM Kecil, Menengah, Besar, hingga Korporasi dan Instansi dalam ekosistem ini, seluruh 4 skala kapabilitas di SATURIA dapat digunakan secara gratis tanpa biaya berlangganan dan tanpa kunci fitur.',
+    a: 'Ya, semua tingkat dapat digunakan tanpa biaya. Batas workspace dan jumlah anggota berbeda agar paketnya sesuai dengan kebutuhan usaha Anda.',
   },
   {
     q: 'Mengapa SATURIA tidak difokuskan sebagai platform jual-beli / e-commerce?',
-    a: 'Fokus utama SATURIA adalah membantu menyelesaikan persoalan operasional nyata di belakang layar—seperti kas yang tercampur, stok yang selisih, koordinasi tim lintas divisi, dan tata kelola audit—serta menghubungkan jejaring kemitraan rantai pasok yang sehat.',
+    a: 'SATURIA berfokus pada pekerjaan di dalam usaha atau organisasi Anda: tugas, stok, operasional, dan pencatatan keuangan.',
   },
   {
     q: 'Bagaimana cara kerja konsep "Satu Akun, Banyak Workspace"?',
-    a: 'Anda cukup masuk dengan satu akun SATURIA, lalu dapat membuat ruang kerja terpisah untuk kebutuhan Personal, UMKM/Usaha, Organisasi/Instansi, maupun Komunitas Binaan. Data keuangan, tugas, stok, dan hak akses tiap ruang kerja terisolasi sepenuhnya.',
+    a: 'Satu akun dapat memiliki beberapa ruang kerja sesuai tingkat paket. Data tugas, stok, keuangan, dan anggota tetap terpisah di setiap workspace.',
   },
   {
     q: 'Bagaimana keamanan pembagian tugas antaranggota tim dijaga?',
     a: 'SATURIA menerapkan Role-Based Access Control (RBAC) di sisi server. Anda dapat menunjuk Pemilik, Manajer, Staf Keuangan, Staf Inventaris, atau Pengamat di tiap workspace sehingga setiap anggota hanya mengakses modul sesuai tanggung jawabnya.',
   },
 ];
-
-const KIND_LABELS: Record<'all' | 'product' | 'service' | 'business', string> = {
-  all: 'Semua Mitra',
-  product: 'Pasokan Bahan',
-  service: 'Pendampingan',
-  business: 'Unit Terverifikasi',
-};
 
 export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: LandingPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -430,26 +387,8 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
   const [selectedModuleModal, setSelectedModuleModal] = useState<(typeof ECOSYSTEM_MODULES)[number] | null>(null);
 
   // Interactive 3D Statistics & Case Study Lab
-  const [activeScaleId, setActiveScaleId] = useState<CaseScaleId>('umkm_kecil');
-  const [selectedPillarId, setSelectedPillarId] = useState<string>('kas');
-  const activeScale = SCALE_CASE_STUDIES.find((s) => s.id === activeScaleId) ?? SCALE_CASE_STUDIES[0];
-  const activePillar = activeScale.pillars.find((p) => p.id === selectedPillarId) ?? activeScale.pillars[0];
-
-  // Jejaring Mitra Directory
-  const [listings, setListings] = useState<MarketplaceListing[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [marketQuery, setMarketQuery] = useState('');
-  const [marketKind, setMarketKind] = useState<'all' | 'product' | 'service' | 'business'>('all');
-  const [marketCategory, setMarketCategory] = useState('all');
-  const [loadingMarket, setLoadingMarket] = useState(true);
-
-  // Modal Kolaborasi Mitra
-  const [inquiryListing, setInquiryListing] = useState<MarketplaceListing | null>(null);
-  const [inqName, setInqName] = useState('');
-  const [inqEmail, setInqEmail] = useState('');
-  const [inqMessage, setInqMessage] = useState('');
-  const [inqSubmitting, setInqSubmitting] = useState(false);
-  const [inqFeedback, setInqFeedback] = useState<string | null>(null);
+  const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
 
   // FAQ & Legal
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -464,55 +403,27 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
 
   useEffect(() => {
     let active = true;
-    setLoadingMarket(true);
-    const params = new URLSearchParams();
-    if (marketQuery.trim()) params.set('q', marketQuery.trim());
-    if (marketKind !== 'all') params.set('kind', marketKind);
-    if (marketCategory !== 'all') params.set('category', marketCategory);
-
-    apiFetch<{ listings: MarketplaceListing[]; categories: string[] }>(`/api/marketplace/listings?${params.toString()}`)
-      .then((res) => {
-        if (!active) return;
-        setListings(res.listings);
-        setCategories(res.categories);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingMarket(false);
-      });
+    const loadStats = () => {
+      apiFetch<PublicStats>('/api/public/stats')
+        .then((stats) => {
+          if (active) {
+            setPublicStats(stats);
+            setStatsError(null);
+          }
+        })
+        .catch((err) => {
+          if (active) setStatsError(err instanceof Error ? err.message : 'Statistik pengguna tidak dapat dimuat.');
+        });
+    };
+    loadStats();
+    const timer = window.setInterval(loadStats, 60_000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, [marketQuery, marketKind, marketCategory]);
+  }, []);
 
-  const handleInquirySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inquiryListing) return;
-    setInqSubmitting(true);
-    setInqFeedback(null);
-    try {
-      await apiFetch('/api/marketplace/inquiries', {
-        method: 'POST',
-        body: JSON.stringify({
-          listingId: inquiryListing.id,
-          senderName: inqName,
-          senderEmail: inqEmail,
-          message: inqMessage,
-          inquiryType: 'collaboration',
-        }),
-      });
-      setInqFeedback('Proposal kolaborasi terkirim! Pengelola workspace mitra telah menerima notifikasi.');
-      setInqName('');
-      setInqEmail('');
-      setInqMessage('');
-    } catch (err) {
-      setInqFeedback(err instanceof Error ? err.message : 'Gagal mengirim proposal kolaborasi.');
-    } finally {
-      setInqSubmitting(false);
-    }
-  };
-
-  const active3DDesc = MODULE_DESCRIPTIONS_3D[activeModule3D] ?? MODULE_DESCRIPTIONS_3D.Produktivitas;
+  const active3DDesc = MODULE_DESCRIPTIONS[activeModule3D] ?? MODULE_DESCRIPTIONS.Produktivitas;
 
   return (
     <div className="min-h-screen bg-[#FAF9FF] text-[#171329]">
@@ -533,17 +444,14 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
             <a href="#home" className="hover:text-[#6D28D9] transition-colors whitespace-nowrap shrink-0">
               Beranda
             </a>
-            <a href="#statistik-3d" className="hover:text-[#6D28D9] transition-colors whitespace-nowrap shrink-0">
-              Statistik 3D
+            <a href="#statistik-pengguna" className="hover:text-[#6D28D9] transition-colors whitespace-nowrap shrink-0">
+              Statistik Pengguna
             </a>
             <a href="#features" className="hover:text-[#6D28D9] transition-colors whitespace-nowrap shrink-0">
               Modul
             </a>
             <a href="#solutions" className="hover:text-[#6D28D9] transition-colors whitespace-nowrap shrink-0">
               Skala Kasus
-            </a>
-            <a href="#mitra" className="hover:text-[#6D28D9] transition-colors whitespace-nowrap shrink-0">
-              Jejaring Mitra
             </a>
           </nav>
 
@@ -593,10 +501,9 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
           <div className="lg:hidden border-t border-[#EDE9FE] bg-white px-4 py-4 space-y-2">
             {[
               { label: 'Beranda', href: '#home' },
-              { label: 'Statistik 3D', href: '#statistik-3d' },
+              { label: 'Statistik Pengguna', href: '#statistik-pengguna' },
               { label: 'Modul', href: '#features' },
               { label: 'Skala Kasus', href: '#solutions' },
-              { label: 'Jejaring Mitra', href: '#mitra' },
             ].map((item) => (
               <a
                 key={item.label}
@@ -675,7 +582,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
               </h1>
 
               <p className="max-w-xl text-base sm:text-lg text-[#77748A] leading-relaxed">
-                Rapikan arus kas, kendalikan stok gudang, selaraskan tugas tim lintas divisi, dan bangun kolaborasi antarunit dari satu akun terpadu—dirancang khusus membantu UMKM Kecil, Menengah, Besar, hingga Korporasi & Instansi tanpa biaya sewa.
+                Rapikan arus kas, kendalikan stok, dan selaraskan tugas dalam satu workspace yang khusus untuk usaha atau organisasi Anda.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -688,10 +595,10 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <a
-                  href="#statistik-3d"
+                  href="#statistik-pengguna"
                   className="inline-flex items-center gap-2 rounded-xl border border-[#DDD6FE] bg-white px-6 py-3.5 text-sm font-semibold text-[#3B0764] hover:border-[#6D28D9] hover:bg-[#FAF9FF] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Lihat Statistik Dampak 3D
+                  Lihat Pertumbuhan Pengguna
                 </a>
               </div>
 
@@ -718,7 +625,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-2.5">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F97316]">
-                        Modul Aktif: {activeModule3D}
+                        Modul Terpilih: {activeModule3D}
                       </p>
                       <p className="font-display text-sm font-bold text-[#171329]">{active3DDesc.headline}</p>
                     </div>
@@ -728,7 +635,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
                   </div>
 
                   <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    {['Produktivitas', 'Operasional', 'Keuangan', 'Inventaris', 'Jejaring Mitra', 'Komunitas'].map((mod) => {
+                    {['Produktivitas', 'Operasional', 'Keuangan', 'Inventaris'].map((mod) => {
                       const active = activeModule3D === mod;
                       return (
                         <button
@@ -753,8 +660,8 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
         </div>
       </section>
 
-      {/* BAGIAN 01: LAB STATISTIK 3D INTERAKTIF & STUDI KASUS SKALA USAHA */}
-      <section id="statistik-3d" className="py-16 lg:py-24 bg-[#171329] text-white relative overflow-hidden">
+      {/* BAGIAN 01: PERTUMBUHAN PENGGUNA */}
+      <section id="statistik-pengguna" className="py-16 lg:py-24 bg-[#171329] text-white relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-32 -left-20 h-[420px] w-[420px] rounded-full bg-[#6D28D9]/25 blur-3xl"
@@ -762,108 +669,44 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <p className="text-sm font-semibold text-[#FB923C]">01. Laboratorium Statistik 3D & Penyelesaian Kasus</p>
+              <p className="text-sm font-semibold text-[#FB923C]">01. Pertumbuhan Pengguna SATURIA</p>
               <h2
                 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-white"
                 style={{ textWrap: 'balance' }}
               >
-                Eksplorasi dampak terukur di setiap skala organisasi dalam panggung 3D interaktif.
+                Lihat perkembangan pengguna dan workspace dari waktu ke waktu.
               </h2>
               <p className="mt-3 text-sm sm:text-base text-purple-100/80">
-                Pilih skala organisasi di bawah untuk melihat bagaimana arsitektur SATURIA mengubah masalah klasik—seperti kebocoran kas, selisih stok, dan silo departemen—menjadi alur kerja yang tertib.
+                Grafik menampilkan akun aktif baru yang benar-benar terdaftar setiap bulan. Angka diperbarui otomatis dan bukan data simulasi.
               </p>
-            </div>
-
-            {/* Interactive Scale Selector */}
-            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 p-1.5 w-fit">
-              {SCALE_CASE_STUDIES.map((sc) => {
-                const active = sc.id === activeScaleId;
-                return (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveScaleId(sc.id);
-                      setSelectedPillarId(sc.pillars[0].id);
-                    }}
-                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'bg-[#F97316] text-white shadow-xs'
-                        : 'text-purple-100/80 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    {sc.label}
-                  </button>
-                );
-              })}
             </div>
           </div>
 
-          {/* 3D Visualization + Case Breakdown Split */}
-          <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-7 rounded-3xl border border-white/15 bg-[#20183B] p-4 sm:p-5 flex flex-col justify-between">
-              <StatsScene3D
-                title={`Statistik Dampak: ${activeScale.label}`}
-                subtitle="Klik atau arahkan kursor ke pilar 3D untuk meninjau indikator penyelesaian kasus"
-                pillars={activeScale.pillars}
-                selectedPillarId={selectedPillarId}
-                onSelectPillar={(id) => setSelectedPillarId(id)}
-                darkBackdrop
-                heightClass="h-[310px] sm:h-[360px]"
-              />
-            </div>
-
-            <div className="lg:col-span-5 flex flex-col justify-between rounded-3xl border border-white/15 bg-white/[0.04] p-6 sm:p-7 space-y-6">
-              <div className="space-y-4">
-                <span className="inline-block font-mono text-xs font-semibold text-[#FB923C]">
-                  {activeScale.badge}
-                </span>
-                <h3 className="font-display text-2xl font-bold text-white leading-snug">
-                  {activeScale.headline}
-                </h3>
-
-                <div className="space-y-3 pt-2 border-t border-white/10">
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-purple-200/70">
-                      Tantangan Lapangan
-                    </p>
-                    <p className="mt-1 text-sm text-purple-100/85 leading-relaxed">{activeScale.painPoint}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FB923C]">
-                      Mekanisme Penyelesaian SATURIA
-                    </p>
-                    <p className="mt-1 text-sm text-white leading-relaxed">{activeScale.mechanism}</p>
-                  </div>
+          <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-8 rounded-3xl border border-white/15 bg-[#20183B] p-5 sm:p-7">
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-white">Akun baru per bulan</h3>
+                  <p className="mt-1 text-xs text-purple-100/70">6 bulan terakhir · diperbarui setiap menit</p>
                 </div>
+                {statsError && <p className="text-xs text-orange-200">{statsError}</p>}
               </div>
-
-              {/* Active 3D Pillar Inspector Box */}
-              {activePillar && (
-                <div className="rounded-2xl border border-white/15 bg-[#171329] p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-purple-200">{activePillar.label}</span>
-                    <span
-                      className="font-mono text-lg font-extrabold tabular-nums"
-                      style={{ color: activePillar.colorHex }}
-                    >
-                      {activePillar.displayValue}
-                    </span>
-                  </div>
-                  <p className="text-xs text-purple-100/80 leading-relaxed">{activePillar.detail}</p>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-                <p className="text-xs text-purple-200/75">{activeScale.outcomeSummary}</p>
-                <button
-                  type="button"
-                  onClick={() => onNavigateAuth('register', activeScale.tierPlan)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-600 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>Terapkan Mode {activeScale.label}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+              <UserGrowthChart data={publicStats?.registrationsByMonth ?? []} />
+            </div>
+            <div className="lg:col-span-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <div className="rounded-3xl border border-white/15 bg-white/[0.05] p-6">
+                <p className="text-xs font-medium text-purple-100/75">Pengguna aktif</p>
+                <p className="mt-2 font-display text-4xl font-extrabold text-white tabular-nums">
+                  {publicStats?.activeUsers.toLocaleString('id-ID') ?? '—'}
+                </p>
+                <p className="mt-1 text-xs text-purple-100/65">Akun yang dapat menggunakan SATURIA</p>
+              </div>
+              <div className="rounded-3xl border border-white/15 bg-white/[0.05] p-6">
+                <p className="text-xs font-medium text-purple-100/75">Workspace aktif</p>
+                <p className="mt-2 font-display text-4xl font-extrabold text-[#FB923C] tabular-nums">
+                  {publicStats?.activeWorkspaces.toLocaleString('id-ID') ?? '—'}
+                </p>
+                <p className="mt-1 text-xs text-purple-100/65">Ruang kerja yang sedang dikelola pengguna</p>
               </div>
             </div>
           </div>
@@ -874,9 +717,9 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
       <section id="features" className="py-16 lg:py-24 bg-white border-b border-[#EDE9FE]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <RevealBlock className="max-w-2xl">
-            <p className="text-sm font-semibold text-[#F97316]">02. Arsitektur Ekosistem Terpadu</p>
+            <p className="text-sm font-semibold text-[#F97316]">02. Alat Kerja Terpadu</p>
             <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#171329]">
-              Tujuh modul fungsional yang saling terhubung di balik layar.
+              Semua pekerjaan penting tertata dalam satu tempat.
             </h2>
             <p className="mt-3 text-base text-[#77748A]">
               Setiap modul dirancang untuk menyederhanakan kerja harian—tanpa bahasa teknis yang membingungkan dan tanpa fitur komersial yang mengganggu fokus tim.
@@ -930,7 +773,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
                 Tingkatan terstruktur untuk setiap fase pertumbuhan—semuanya 100% gratis.
               </h2>
               <p className="mt-2 text-sm sm:text-base text-[#77748A]">
-                Pilih profil kapabilitas yang paling sesuai dengan kasus Anda saat ini, mulai dari UMKM Kecil hingga tata kelola Korporasi & Instansi, tanpa biaya langganan.
+                Fitur dasar tersedia untuk semua. Pilih paket berdasarkan jenis workspace dan jumlah orang yang perlu bekerja bersama.
               </p>
             </div>
           </div>
@@ -958,6 +801,13 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
                   </div>
                   <h3 className="mt-2 font-display text-lg font-bold text-[#171329]">{tier.name}</h3>
                   <p className="mt-1 text-xs text-[#77748A] leading-relaxed">{tier.audience}</p>
+                  <p className="mt-3 rounded-lg bg-[#EDE9FE]/60 px-3 py-2 text-xs font-semibold text-[#3B0764]">
+                    {tier.maxWorkspaces === null ? 'Workspace tanpa batas' : `${tier.maxWorkspaces} workspace`}
+                    {' · '}
+                    {tier.teamManagement
+                      ? `${tier.maxMembersPerWorkspace} anggota per workspace`
+                      : '1 pengguna, tanpa fitur tim'}
+                  </p>
 
                   <div className="mt-4 rounded-xl bg-[#FAF9FF] border border-[#EDE9FE] p-3">
                     <p className="text-[11px] font-semibold text-[#6D28D9]">Kasus yang Diselesaikan</p>
@@ -991,165 +841,6 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
         </div>
       </section>
 
-      {/* BAGIAN 04: JEJARING KOLABORASI & DIREKTORI MITRA (NON JUAL-BELI) */}
-      <section id="mitra" className="py-16 lg:py-24 bg-white border-y border-[#EDE9FE]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-[#F97316]">04. Jejaring Kolaborasi & Direktori Mitra</p>
-              <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#171329]">
-                Temukan mitra rantai pasok, pendamping teknis, dan sinergi instansi.
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm text-[#77748A]">
-                Ruang kolaborasi antar-workspace untuk pengadaan bahan baku bersama, program pendampingan UMKM, serta pertukaran kapasitas produksi—bukan etalase jual-beli ritel.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#77748A]" />
-                <input
-                  type="search"
-                  value={marketQuery}
-                  onChange={(e) => setMarketQuery(e.target.value)}
-                  placeholder="Cari mitra atau program..."
-                  className="w-56 rounded-xl border border-[#EDE9FE] bg-[#FAF9FF] pl-9 pr-3 py-2 text-sm text-[#171329] placeholder:text-[#77748A] focus:border-[#6D28D9] focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center gap-1 rounded-xl bg-[#FAF9FF] p-1 border border-[#EDE9FE]">
-                {(['all', 'product', 'service', 'business'] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setMarketKind(k)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                      marketKind === k ? 'bg-[#6D28D9] text-white' : 'text-[#77748A] hover:text-[#171329]'
-                    }`}
-                  >
-                    {KIND_LABELS[k]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {categories.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMarketCategory('all')}
-                className={`rounded-lg px-3 py-1 text-xs font-medium border transition-colors ${
-                  marketCategory === 'all'
-                    ? 'border-[#F97316] bg-[#FFEDD5] text-[#171329]'
-                    : 'border-[#EDE9FE] bg-white text-[#77748A] hover:text-[#171329]'
-                }`}
-              >
-                Semua Bidang
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setMarketCategory(cat)}
-                  className={`rounded-lg px-3 py-1 text-xs font-medium border transition-colors ${
-                    marketCategory === cat
-                      ? 'border-[#F97316] bg-[#FFEDD5] text-[#171329]'
-                      : 'border-[#EDE9FE] bg-white text-[#77748A] hover:text-[#171329]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {loadingMarket ? (
-            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-80 rounded-2xl border border-[#EDE9FE] bg-[#FAF9FF] animate-pulse" />
-              ))}
-            </div>
-          ) : listings.length === 0 ? (
-            <div className="mt-8 rounded-2xl border border-[#EDE9FE] bg-[#FAF9FF] p-10 text-center">
-              <p className="text-sm font-medium text-[#171329]">Tidak ada entri kemitraan yang sesuai filter.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setMarketQuery('');
-                  setMarketKind('all');
-                  setMarketCategory('all');
-                }}
-                className="mt-3 text-sm font-semibold text-[#6D28D9] hover:underline"
-              >
-                Atur ulang filter
-              </button>
-            </div>
-          ) : (
-            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {listings.map((item) => (
-                <div
-                  key={item.id}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#EDE9FE] bg-white hover:border-[#8B5CF6] transition-colors"
-                >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#EDE9FE] to-[#FFEDD5]">
-                    {item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.title}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-[#6D28D9]">
-                        <Handshake className="h-10 w-10" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#77748A]">
-                        <span className="font-medium text-[#6D28D9]">{KIND_LABELS[item.kind]}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.category}</span>
-                        {item.verified && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 text-[#16A34A] font-medium">
-                              <ShieldCheck className="h-3.5 w-3.5" />
-                              Terverifikasi
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <h3 className="mt-2 font-display text-base font-bold text-[#171329] leading-snug">
-                        {item.title}
-                      </h3>
-                      <p className="mt-1 text-xs text-[#77748A]">
-                        {item.sellerName} · {item.location}
-                      </p>
-                      <p className="mt-2.5 text-sm text-[#77748A] line-clamp-2">{item.description}</p>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#3B0764]">{item.priceLabel}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInqFeedback(null);
-                          setInquiryListing(item);
-                        }}
-                        className="rounded-lg bg-[#FFEDD5] px-3 py-1.5 text-xs font-semibold text-[#F97316] hover:bg-[#F97316] hover:text-white transition-colors whitespace-nowrap shrink-0"
-                      >
-                        Ajukan Sinergi
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
 
       {/* BAGIAN 05: FAQ */}
       <section id="about" className="py-16 lg:py-24">
@@ -1192,16 +883,15 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
             <div className="md:col-span-2">
               <SaturiaLogo light />
               <p className="mt-3 max-w-sm text-sm text-purple-100/75 leading-relaxed">
-                SATURIA menyatukan produktivitas, operasional rantai pasok, akuntabilitas kas & inventaris, serta kolaborasi komunitas bagi UMKM Kecil, Menengah, Besar, hingga Korporasi & Instansi.
+                SATURIA membantu usaha dan organisasi mengelola tugas, operasional, keuangan, dan inventaris dalam workspace yang terpisah.
               </p>
             </div>
             <div>
               <h4 className="font-display text-sm font-semibold text-white">Navigasi</h4>
               <ul className="mt-3 space-y-2 text-sm text-purple-100/75">
-                <li><a href="#statistik-3d" className="hover:text-white">Statistik 3D</a></li>
+                <li><a href="#statistik-pengguna" className="hover:text-white">Statistik Pengguna</a></li>
                 <li><a href="#features" className="hover:text-white">Modul Ekosistem</a></li>
                 <li><a href="#solutions" className="hover:text-white">Skala Kasus</a></li>
-                <li><a href="#mitra" className="hover:text-white">Jejaring Mitra</a></li>
               </ul>
             </div>
             <div>
@@ -1273,70 +963,6 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
         )}
       </ModalDialog>
 
-      {/* Modal Pengajuan Kolaborasi Mitra */}
-      <ModalDialog
-        open={Boolean(inquiryListing)}
-        title={`Ajukan Sinergi: ${inquiryListing?.title ?? ''}`}
-        subtitle={`Terhubung langsung dengan ${inquiryListing?.sellerName ?? ''}`}
-        onClose={() => setInquiryListing(null)}
-      >
-        <form onSubmit={handleInquirySubmit} className="space-y-4">
-          {inqFeedback && (
-            <div className="rounded-xl border border-[#EDE9FE] bg-[#FAF9FF] p-3 text-sm text-[#3B0764]">
-              {inqFeedback}
-            </div>
-          )}
-          <div>
-            <label className="block text-xs font-semibold text-[#171329] mb-1">Nama Anda / Penanggung Jawab</label>
-            <input
-              required
-              value={inqName}
-              onChange={(e) => setInqName(e.target.value)}
-              placeholder="Budi Santoso"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm focus:border-[#6D28D9] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#171329] mb-1">Alamat Email Instansi / Usaha</label>
-            <input
-              type="email"
-              required
-              value={inqEmail}
-              onChange={(e) => setInqEmail(e.target.value)}
-              placeholder="budi@organisasi.id"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm focus:border-[#6D28D9] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#171329] mb-1">Rencana Kolaborasi / Kebutuhan Pasok</label>
-            <textarea
-              required
-              rows={3}
-              value={inqMessage}
-              onChange={(e) => setInqMessage(e.target.value)}
-              placeholder="Jelaskan kebutuhan bahan baku, program pendampingan, atau kolaborasi lintas unit..."
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm focus:border-[#6D28D9] focus:outline-none"
-            />
-          </div>
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setInquiryListing(null)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-[#171329]"
-            >
-              Tutup
-            </button>
-            <button
-              type="submit"
-              disabled={inqSubmitting}
-              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
-            >
-              {inqSubmitting ? 'Mengirim...' : 'Kirim Proposal Sinergi'}
-            </button>
-          </div>
-        </form>
-      </ModalDialog>
-
       {/* Modal Kontak / Privasi / Ketentuan */}
       <ModalDialog
         open={Boolean(legalModal)}
@@ -1404,7 +1030,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
         ) : (
           <div className="space-y-3 text-sm text-[#77748A] leading-relaxed">
             <p>
-              SATURIA disediakan terbuka untuk mendukung tata kelola operasional UMKM, organisasi, dan instansi. Pengguna diharapkan menjaga keakuratan data pencatatan serta menggunakan Jejaring Mitra secara profesional untuk kolaborasi yang saling menguatkan.
+              SATURIA disediakan untuk mendukung tata kelola operasional UMKM, organisasi, dan instansi. Pengguna diharapkan menjaga keakuratan data yang dicatat dan hanya mengundang anggota yang berhak mengakses workspace.
             </p>
           </div>
         )}

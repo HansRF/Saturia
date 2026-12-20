@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Shield, Users } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
-import type { AuditLogItem, AuthUser, Community, MarketplaceListing, SubscriptionPlan } from '../../types/saturia.ts';
+import type { AuditLogItem, AuthUser, Community, MarketplaceListing } from '../../types/saturia.ts';
 import { AnimatedNumber } from '../../components/MotionPrimitives.tsx';
 
 interface AdminOverview {
@@ -59,7 +59,7 @@ export function AdminPanelPage() {
     loadAll();
   }, [loadAll]);
 
-  const handleUpdateUser = async (uid: string, patch: { status?: 'active' | 'suspended'; plan?: SubscriptionPlan }) => {
+  const handleUpdateUser = async (uid: string, patch: { status?: 'active' | 'suspended' }) => {
     await apiFetch(`/api/admin/users/${uid}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
@@ -121,7 +121,7 @@ export function AdminPanelPage() {
         {(
           [
             { id: 'overview', label: 'Analitik Platform' },
-            { id: 'users', label: 'Pengguna & Tingkatan' },
+            { id: 'users', label: 'Pengguna & Paket' },
             { id: 'workspaces', label: 'Workspace & Verifikasi' },
             { id: 'moderation', label: 'Moderasi' },
             { id: 'audit', label: 'Log Audit Sistem' },
@@ -185,17 +185,14 @@ export function AdminPanelPage() {
                       <td className="px-4 py-3 text-xs font-semibold text-[#6D28D9]">
                         {u.platformRole === 'super_admin' ? 'Super Admin' : 'Pengguna'}
                       </td>
-                      <td className="px-4 py-3">
-                        <select
-                          value={u.plan}
-                          onChange={(e) => handleUpdateUser(u.id, { plan: e.target.value as SubscriptionPlan })}
-                          className="rounded-lg border border-[#EDE9FE] bg-white px-2.5 py-1 text-xs"
-                        >
-                          <option value="free">Tingkat 1 · UMKM Kecil & Rintisan (Gratis)</option>
-                          <option value="personal_pro">Tingkat 2 · UMKM Menengah (Gratis)</option>
-                          <option value="business">Tingkat 3 · UMKM Besar & Multi-Unit (Gratis)</option>
-                          <option value="enterprise">Tingkat 4 · Korporasi & Instansi (Gratis)</option>
-                        </select>
+                      <td className="px-4 py-3 text-xs font-semibold text-[#3B0764]">
+                        {u.plan === 'free'
+                          ? 'Tingkat 1 · Rintisan Solo'
+                          : u.plan === 'personal_pro'
+                            ? 'Tingkat 2 · UMKM Menengah'
+                            : u.plan === 'business'
+                              ? 'Tingkat 3 · UMKM Besar'
+                              : 'Tingkat 4 · Korporasi'}
                       </td>
                       <td className="px-4 py-3">
                         <select

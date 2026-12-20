@@ -1,4 +1,4 @@
-import type { SubscriptionPlan } from '../types/saturia.ts';
+import type { SubscriptionPlan, WorkspaceType } from '../types/saturia.ts';
 
 export interface FeatureTierMeta {
   id: SubscriptionPlan;
@@ -9,10 +9,12 @@ export interface FeatureTierMeta {
   accessLabel: string;
   cadence: string;
   highlight?: boolean;
+  workspaceTypes: WorkspaceType[];
   maxWorkspaces: number | null;
   maxSkus: number | null;
   advancedAnalytics: boolean;
   maxMembersPerWorkspace: number | null;
+  teamManagement: boolean;
   solvedCase: string;
   limits: string[];
   cta: string;
@@ -22,87 +24,95 @@ export const FEATURE_TIERS: FeatureTierMeta[] = [
   {
     id: 'free',
     tierLabel: 'Tingkat 1',
-    name: 'UMKM Kecil & Rintisan',
-    scaleTag: 'Skala Mikro',
-    audience: 'Usaha mikro, pengrajin, dan tim perintis yang ingin menertibkan catatan harian.',
+    name: 'Usaha Rintisan Solo',
+    scaleTag: 'Mulai Sendiri',
+    audience: 'Untuk satu orang yang ingin merapikan agenda, target, dan catatan pribadi dengan langkah sederhana.',
     accessLabel: '100% Gratis',
     cadence: 'Akses Terbuka',
-    maxWorkspaces: null,
-    maxSkus: null,
-    advancedAnalytics: true,
-    maxMembersPerWorkspace: null,
-    solvedCase: 'Mengatasi pencatatan kas tercampur dan stok habis mendadak.',
+    workspaceTypes: ['personal'],
+    maxWorkspaces: 1,
+    maxSkus: 0,
+    advancedAnalytics: false,
+    maxMembersPerWorkspace: 1,
+    teamManagement: false,
+    solvedCase: 'Memulai dengan satu ruang pribadi tanpa pengaturan tim yang rumit.',
     limits: [
-      'Workspace Personal & Usaha dengan pemisahan kas yang jelas',
-      'Pencatatan stok masuk/keluar & peringatan ambang batas minimum',
-      'Papan tugas Kanban, target operasional & pelacakan waktu',
-      'Akses penuh ke Jejaring Kolaborasi Mitra tanpa biaya',
+      '1 workspace Personal untuk agenda dan target',
+      'Tugas, proyek sederhana, dan ringkasan aktivitas',
+      'Catatan keuangan pribadi dalam Rupiah',
+      '1 pengguna: pemilik akun',
     ],
-    cta: 'Aktifkan Mode UMKM Kecil',
+    cta: 'Mulai Sendiri',
   },
   {
     id: 'personal_pro',
     tierLabel: 'Tingkat 2',
     name: 'UMKM Menengah',
     scaleTag: 'Skala Berkembang',
-    audience: 'Unit usaha berkembang yang menyinkronkan produksi, gudang, dan tim lapangan.',
+    audience: 'Untuk usaha yang mulai bekerja bersama tim dan perlu mengelola pekerjaan serta stok.',
     accessLabel: '100% Gratis',
     cadence: 'Akses Terbuka',
-    maxWorkspaces: null,
+    workspaceTypes: ['personal', 'business'],
+    maxWorkspaces: 2,
     maxSkus: null,
-    advancedAnalytics: true,
-    maxMembersPerWorkspace: null,
-    solvedCase: 'Menghilangkan selisih data antara permintaan masuk dan stok gudang.',
+    advancedAnalytics: false,
+    maxMembersPerWorkspace: 4,
+    teamManagement: true,
+    solvedCase: 'Menyatukan workspace pribadi dan usaha dengan tim kecil.',
     limits: [
-      'Sinkronisasi otomatis permintaan/pesanan kerja ke buku stok',
-      'Pemantauan anggaran kategori, piutang, dan utang usaha',
-      'Analitik tren 7, 30, hingga 90 hari & rentang tanggal kustom',
-      'Katalog pemasok dengan pelacakan waktu kirim (lead time)',
+      'Maksimal 2 workspace: Personal dan Bisnis',
+      'Maksimal 4 anggota per workspace, termasuk pemilik',
+      'Pengaturan tim, undangan, dan pembagian peran',
+      'Operasional bisnis, inventaris, dan keuangan',
     ],
-    cta: 'Aktifkan Mode UMKM Menengah',
+    cta: 'Pakai untuk Tim Kecil',
   },
   {
     id: 'business',
     tierLabel: 'Tingkat 3',
     name: 'UMKM Besar & Multi-Unit',
     scaleTag: 'Skala Ekspansi',
-    audience: 'Usaha skala besar dengan beberapa cabang, tim keuangan, dan staf gudang terpisah.',
+    audience: 'Untuk UMKM berkembang yang mengelola beberapa unit dan pembagian kerja lebih terstruktur.',
     accessLabel: '100% Gratis',
     cadence: 'Akses Terbuka',
     highlight: true,
+    workspaceTypes: ['personal', 'business', 'organization'],
     maxWorkspaces: null,
     maxSkus: null,
     advancedAnalytics: true,
-    maxMembersPerWorkspace: null,
-    solvedCase: 'Menjaga koordinasi lintas cabang dan akurasi kontrol akses antar divisi.',
+    maxMembersPerWorkspace: 6,
+    teamManagement: true,
+    solvedCase: 'Mengatur beberapa workspace dan tanggung jawab lintas unit.',
     limits: [
-      'Multi-workspace tanpa batas di bawah satu akun pengelola',
-      'Pembagian peran ketat (Pemilik, Manajer, Keuangan, Staf Gudang)',
-      'Profil organisasi terverifikasi untuk kemitraan rantai pasok',
-      'Wawasan cerdas berbasis aturan dari data operasional aktual',
+      'Semua jenis workspace: Personal, Bisnis, dan Organisasi',
+      'Maksimal 6 anggota pada setiap workspace',
+      'Pembagian peran dan pengelolaan tim lintas unit',
+      'Analitik lanjutan serta ringkasan operasional',
     ],
-    cta: 'Aktifkan Mode UMKM Besar',
+    cta: 'Kelola Beberapa Unit',
   },
   {
     id: 'enterprise',
     tierLabel: 'Tingkat 4',
     name: 'Korporasi & Instansi',
     scaleTag: 'Skala Lintas Divisi',
-    audience: 'Korporasi, koperasi induk, lembaga, dan instansi dengan tata kelola audit.',
+    audience: 'Untuk organisasi besar yang memerlukan kontrol akses dan koordinasi sampai 50 orang per unit.',
     accessLabel: '100% Gratis',
     cadence: 'Semua Fitur Terbuka',
+    workspaceTypes: ['personal', 'business', 'organization'],
     maxWorkspaces: null,
     maxSkus: null,
     advancedAnalytics: true,
-    maxMembersPerWorkspace: null,
-    solvedCase: 'Menyatukan tata kelola departemen, forum komunitas, dan jejak audit transparan.',
+    maxMembersPerWorkspace: 50,
+    teamManagement: true,
+    solvedCase: 'Menyatukan koordinasi dan pengelolaan anggota dalam organisasi besar.',
     limits: [
-      'Seluruh kapabilitas SATURIA terbuka penuh untuk tata kelola instansi',
-      'Hierarki departemen, RBAC server-side, dan verifikasi unit',
-      'Jejak log audit lengkap setiap perubahan stok, tugas & anggaran',
-      'Ruang komunitas binaan, pengumuman resmi, dan agenda lokakarya',
+      'Semua jenis workspace dan fitur pengelolaan',
+      'Maksimal 50 anggota pada setiap workspace',
+      'Kontrol peran, log audit, dan koordinasi lintas divisi',
+      'Analitik dan ringkasan untuk pemantauan organisasi',
     ],
-    cta: 'Aktifkan Mode Korporasi / Instansi',
+    cta: 'Kelola Organisasi Besar',
   },
 ];
 

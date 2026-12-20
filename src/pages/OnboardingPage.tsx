@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Briefcase, Building2, Check, Sparkles, User, Users } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import { getTierMeta } from '../lib/tiers.ts';
 import type { AuthUser, WorkspaceSummary, WorkspaceType } from '../types/saturia.ts';
 import { SaturiaLogo } from '../components/SaturiaLogo.tsx';
 
@@ -15,7 +16,6 @@ const PURPOSES = [
   { id: 'UMKM Menengah', label: 'UMKM Menengah', defaultType: 'business' as WorkspaceType, icon: Sparkles },
   { id: 'UMKM Besar & Multi-Unit', label: 'UMKM Besar & Multi-Unit', defaultType: 'organization' as WorkspaceType, icon: Building2 },
   { id: 'Korporasi / Instansi', label: 'Korporasi / Instansi', defaultType: 'organization' as WorkspaceType, icon: Building2 },
-  { id: 'Komunitas / Pembinaan', label: 'Komunitas / Pembinaan', defaultType: 'community' as WorkspaceType, icon: Users },
   { id: 'Produktivitas Personal', label: 'Produktivitas Personal', defaultType: 'personal' as WorkspaceType, icon: User },
 ];
 
@@ -23,19 +23,21 @@ const WORKSPACE_TYPES: { type: WorkspaceType; title: string; desc: string }[] = 
   { type: 'personal', title: 'Workspace Personal', desc: 'Tugas harian, target mandiri, jadwal, dan pemisahan kas pribadi.' },
   { type: 'business', title: 'Workspace Operasional UMKM', desc: 'Pencatatan permintaan kerja, stok bahan baku, mitra penerima, dan arus kas usaha.' },
   { type: 'organization', title: 'Workspace Organisasi & Instansi', desc: 'Tata kelola unit/divisi, anggota tim, proyek lintas bagian, dan log audit.' },
-  { type: 'community', title: 'Workspace Komunitas & Pembinaan', desc: 'Diskusi antar-pelaku, agenda pelatihan, direktori anggota, dan sinergi program.' },
 ];
 
 export function OnboardingPage({ user, onComplete, onLogout }: OnboardingPageProps) {
+  const tier = getTierMeta(user.plan);
+  const availableWorkspaceTypes = tier.workspaceTypes;
+  const availablePurposes = PURPOSES.filter((item) => availableWorkspaceTypes.includes(item.defaultType));
+  const initialPurpose = availablePurposes[0] ?? PURPOSES[PURPOSES.length - 1];
   const [step, setStep] = useState(1);
   const [headline, setHeadline] = useState('');
   const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
-  const [purpose, setPurpose] = useState('UMKM Kecil / Rintisan');
-  const [wsType, setWsType] = useState<WorkspaceType>('business');
+  const [purpose, setPurpose] = useState(initialPurpose.id);
+  const [wsType, setWsType] = useState<WorkspaceType>(availableWorkspaceTypes[0] ?? 'personal');
   const [wsName, setWsName] = useState(`Workspace ${user.fullName.split(' ')[0]}`);
   const [wsIndustry, setWsIndustry] = useState('Umum');
-  const [wsCurrency, setWsCurrency] = useState('IDR');
   const [wsDescription, setWsDescription] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -76,7 +78,7 @@ export function OnboardingPage({ user, onComplete, onLogout }: OnboardingPagePro
           name: wsName,
           type: wsType,
           industry: wsIndustry,
-          currency: wsCurrency,
+          currency: 'IDR',
           description: wsDescription,
           completeOnboarding: true,
         }),
@@ -120,7 +122,7 @@ export function OnboardingPage({ user, onComplete, onLogout }: OnboardingPagePro
           <div className="space-y-4">
             <h1 className="font-display text-2xl font-bold text-[#171329]">Lengkapi profil pribadi Anda</h1>
             <p className="text-sm text-[#77748A]">
-              Selamat datang, {user.fullName}. Tambahkan profil singkat agar rekan tim dan mitra Jejaring Kolaborasi mudah mengenali Anda.
+              Selamat datang, {user.fullName}. Isi beberapa informasi supaya workspace Anda siap digunakan.
             </p>
             <div>
               <label className="block text-xs font-semibold text-[#171329] mb-1">Peran atau Judul Profil</label>
@@ -158,10 +160,10 @@ export function OnboardingPage({ user, onComplete, onLogout }: OnboardingPagePro
           <div className="space-y-4">
             <h1 className="font-display text-2xl font-bold text-[#171329]">Apa tujuan utama Anda menggunakan SATURIA?</h1>
             <p className="text-sm text-[#77748A]">
-              Anda tetap dapat membuat workspace tambahan dari tipe mana pun kapan saja di bawah akun ini.
+              Paket {tier.tierLabel} · {tier.name}. Anda bisa memilih workspace yang tersedia di paket ini.
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {PURPOSES.map((p) => {
+              {availablePurposes.map((p) => {
                 const Icon = p.icon;
                 const active = purpose === p.id;
                 return (
@@ -193,7 +195,7 @@ export function OnboardingPage({ user, onComplete, onLogout }: OnboardingPagePro
             <h1 className="font-display text-2xl font-bold text-[#171329]">Buat workspace pertama Anda</h1>
             <p className="text-sm text-[#77748A]">Pilih jenis workspace dan beri nama sesuai kebutuhan.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {WORKSPACE_TYPES.map((w) => {
+              {WORKSPACE_TYPES.filter((item) => availableWorkspaceTypes.includes(item.type)).map((w) => {
                 const active = wsType === w.type;
                 return (
                   <button
@@ -225,7 +227,7 @@ export function OnboardingPage({ user, onComplete, onLogout }: OnboardingPagePro
         {step === 4 && (
           <div className="space-y-4">
             <h1 className="font-display text-2xl font-bold text-[#171329]">Atur detail workspace</h1>
-            <p className="text-sm text-[#77748A]">Pilih mata uang, fokus bidang, dan deskripsi singkat workspace.</p>
+            <p className="text-sm text-[#77748A]">Pilih bidang dan tulis keterangan singkat agar mudah dipahami tim Anda.</p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-[#171329] mb-1">Bidang / Industri</label>
@@ -234,19 +236,6 @@ export function OnboardingPage({ user, onComplete, onLogout }: OnboardingPagePro
                   onChange={(e) => setWsIndustry(e.target.value)}
                   className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2.5 text-sm"
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#171329] mb-1">Mata Uang</label>
-                <select
-                  value={wsCurrency}
-                  onChange={(e) => setWsCurrency(e.target.value)}
-                  className="w-full rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-2.5 text-sm"
-                >
-                  <option value="IDR">IDR (Rp)</option>
-                  <option value="USD">USD ($)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="SGD">SGD (S$)</option>
-                </select>
               </div>
             </div>
             <div>
