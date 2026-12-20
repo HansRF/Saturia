@@ -4,22 +4,24 @@ import {
   clearSessionCookie,
   createDemoSession,
   generateToken,
+  isDemoSessionToken,
   hashPassword,
+  parseCookies,
   requireAuth,
   requirePermission,
   requireSuperAdmin,
   requireWorkspaceMember,
   sanitizeUser,
+  SESSION_COOKIE_NAME,
   setSessionCookie,
   verifyPassword,
-  revokeDemoSession,
   type AuthedRequest,
 } from './auth.ts';
 import { sendPasswordResetEmail, sendVerificationEmail } from './email.ts';
 import { getAllowedRolesForWorkspace, getPermissionsForRole, ROLE_MATRIX_SUMMARY } from './rbac.ts';
 import { getTierMeta } from '../src/lib/tiers.ts';
 import { formatIDR } from '../src/lib/currency.ts';
-import { makeId, mutateStore, readStore } from './store.ts';
+import { ensureDemoData, makeId, mutateStore, readStore } from './store.ts';
 import type {
   OrderStatus,
   SaturiaDatabase,
@@ -101,24 +103,33 @@ export function registerApiRoutes(app: Express) {
   // =========================================================================
 
   router.post('/auth/demo', async (_req, res) => {
-    const now = new Date().toISOString();
-    const demoUser = {
-      id: 'usr_demo_01',
-      fullName: 'Nadia Kusuma',
-      email: 'demo@saturia.io',
-      passwordHash: '',
-      passwordSalt: '',
-      platformRole: 'user' as const,
-      emailVerified: true,
-      onboardingCompleted: true,
-      primaryPurpose: 'operasional',
-      plan: 'business' as const,
-      status: 'active' as const,
-      createdAt: now,
-    };
-    const token = createDemoSession(demoUser, 12 * 60 * 60);
-    setSessionCookie(res, token, 12 * 60 * 60);
-    res.json({ token, user: { ...sanitizeUser(demoUser), demoMode: true } });
+    try {
+      await ensureDemoData();
+      const demoUser = (await readStore()).users.find((user) => user.id === 'usr_demo_01');
+      if (!demoUser) {
+        throw new Error('Data akun demo tidak tersedia setelah proses seed.');
+      }
+
+      const ttlSeconds = 12 * 60 * 60;
+      const token = createDemoSession();
+      const now = new Date();
+      await mutateStore((db) => {
+        db.sessions = db.sessions.filter((session) => Date.parse(session.expiresAt) > now.getTime());
+        db.sessions.push({
+          token,
+          userId: demoUser.id,
+          rememberMe: false,
+          expiresAt: new Date(now.getTime() + ttlSeconds * 1000).toISOString(),
+          createdAt: now.toISOString(),
+        });
+      });
+
+      setSessionCookie(res, token, ttlSeconds);
+      res.json({ token, user: { ...sanitizeUser(demoUser), demoMode: true } });
+    } catch (err) {
+      console.error('Demo login error:', err);
+      res.status(500).json({ error: 'Akun demo tidak dapat disiapkan. Silakan coba lagi.' });
+    }
   });
 
   router.post('/auth/register', async (req, res) => {
@@ -276,10 +287,10 @@ export function registerApiRoutes(app: Express) {
     try {
       const authHeader = req.headers.authorization;
       const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-      if (bearer) {
-        revokeDemoSession(bearer);
+      const token = bearer ?? parseCookies(req.headers.cookie)[SESSION_COOKIE_NAME];
+      if (token) {
         await mutateStore((db) => {
-          db.sessions = db.sessions.filter((s) => s.token !== bearer);
+          db.sessions = db.sessions.filter((s) => s.token !== token);
         });
       }
       clearSessionCookie(res);
@@ -314,7 +325,10 @@ export function registerApiRoutes(app: Express) {
       const unreadNotifications = db.notifications.filter((n) => n.userId === user.id && !n.read).length;
 
       res.json({
-        user: sanitizeUser(user),
+        user: {
+          ...sanitizeUser(user),
+          ...(isDemoSessionToken(req.authToken ?? '') ? { demoMode: true } : {}),
+        },
         profile,
         workspaces,
         unreadNotifications,
@@ -2476,6 +2490,7 @@ export function registerApiRoutes(app: Express) {
   // =========================================================================
 
   router.get('/public/stats', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
     const db = await readStore();
     const publicUsers = db.users.filter((user) => !user.id.startsWith('usr_demo_'));
     const publicWorkspaces = db.workspaces.filter(

@@ -403,8 +403,11 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
 
   useEffect(() => {
     let active = true;
+    let requestPending = false;
     const loadStats = () => {
-      apiFetch<PublicStats>('/api/public/stats')
+      if (requestPending || document.visibilityState === 'hidden') return;
+      requestPending = true;
+      apiFetch<PublicStats>('/api/public/stats', { cache: 'no-store' })
         .then((stats) => {
           if (active) {
             setPublicStats(stats);
@@ -413,13 +416,24 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
         })
         .catch((err) => {
           if (active) setStatsError(err instanceof Error ? err.message : 'Statistik pengguna tidak dapat dimuat.');
+        })
+        .finally(() => {
+          requestPending = false;
         });
     };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') loadStats();
+    };
+
     loadStats();
-    const timer = window.setInterval(loadStats, 60_000);
+    const timer = window.setInterval(loadStats, 15_000);
+    window.addEventListener('focus', loadStats);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.removeEventListener('focus', loadStats);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, []);
 
@@ -687,7 +701,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
               <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h3 className="font-display text-lg font-bold text-white">Akun baru per bulan</h3>
-                  <p className="mt-1 text-xs text-purple-100/70">6 bulan terakhir · diperbarui setiap menit</p>
+                  <p className="mt-1 text-xs text-purple-100/70">6 bulan terakhir · diperbarui setiap 15 detik</p>
                 </div>
                 {statsError && <p className="text-xs text-orange-200">{statsError}</p>}
               </div>
