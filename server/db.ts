@@ -417,6 +417,13 @@ export function getSchemaSql(): string {
 /** Migrasi berversi. Tambahkan entri baru di bawah untuk perubahan skema berikutnya. */
 const MIGRATIONS: Array<{ version: number; name: string; sql: () => string }> = [
   { version: 1, name: 'skema awal', sql: buildSchemaSql },
+  {
+    version: 2,
+    name: 'gunakan Rupiah sebagai mata uang workspace',
+    sql: () =>
+      `UPDATE ${q('workspaces')} SET ${q('currency')} = 'IDR' WHERE ${q('currency')} <> 'IDR';\n` +
+      `UPDATE ${q('goals')} SET ${q('unit')} = 'IDR' WHERE upper(${q('unit')}) IN ('USD', 'EUR', 'SGD');`,
+  },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -521,7 +528,7 @@ function createPool(): pg.Pool {
   const useSsl = sslFlag === 'true' || sslFlag === '1' || sslFlag === 'require';
   const p = new pg.Pool({
     connectionString: url,
-    max: Number(process.env.DATABASE_POOL_MAX) || (process.env.VERCEL ? 3 : 10),
+    max: Number(process.env.DATABASE_POOL_MAX) || (process.env.VERCEL || process.env.NETLIFY ? 3 : 10),
     ssl: useSsl
       ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED?.trim().toLowerCase() === 'true' }
       : undefined,
@@ -539,8 +546,17 @@ export function initDb(): Promise<void> {
       if (process.env.VERCEL) {
         // Fluid compute: tutup koneksi idle sebelum fungsi ditangguhkan (rekomendasi Neon + Vercel).
         try {
-          const { attachDatabasePool } = await import('@vercel/functions');
-          attachDatabasePool(pool);
+          const functionsPackage = '@vercel/functions';
+          const functionsModule: unknown = await import(functionsPackage);
+          if (
+            typeof functionsModule !== 'object' ||
+            functionsModule === null ||
+            !('attachDatabasePool' in functionsModule) ||
+            typeof functionsModule.attachDatabasePool !== 'function'
+          ) {
+            throw new Error('attachDatabasePool tidak tersedia.');
+          }
+          functionsModule.attachDatabasePool(pool);
         } catch (err) {
           console.warn('[db] attachDatabasePool dilewati:', (err as Error).message);
         }
@@ -762,7 +778,7 @@ let cacheLoading: Promise<SaturiaDatabase> | null = null;
 let writeQueue: Promise<unknown> = Promise.resolve();
 
 /**
- * Cache memori hanya aman untuk SATU instance server. Di Vercel (serverless) ada banyak instance,
+ * Cache memori hanya aman untuk SATU instance server. Di platform serverless bisa ada banyak instance,
  * jadi cache dimatikan otomatis dan setiap request membaca data segar dari PostgreSQL.
  * Paksa dengan DB_CACHE=true / DB_CACHE=false.
  */
@@ -770,7 +786,7 @@ function cacheEnabled(): boolean {
   const flag = process.env.DB_CACHE?.trim().toLowerCase();
   if (flag === 'true') return true;
   if (flag === 'false') return false;
-  return !process.env.VERCEL;
+  return !(process.env.VERCEL || process.env.NETLIFY);
 }
 
 export async function dbRead(): Promise<SaturiaDatabase> {
