@@ -32,6 +32,7 @@ import type {
   WorkspaceSummary,
   WorkspaceType,
 } from '../types/saturia.ts';
+import { ChatWidget } from './ChatWidget.tsx';
 import { ModalDialog } from './MotionPrimitives.tsx';
 import { SaturiaLogo } from './SaturiaLogo.tsx';
 
@@ -878,6 +879,8 @@ export function AppShell({
           })}
         </div>
       </ModalDialog>
+
+      <ChatWidget workspaceId={activeWorkspace.id} workspaceName={activeWorkspace.name} />
     </div>
   );
 }
