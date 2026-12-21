@@ -43,7 +43,6 @@ export interface User {
   passwordHash: string;
   passwordSalt: string;
   platformRole: PlatformRole;
-  emailVerified: boolean;
   onboardingCompleted: boolean;
   primaryPurpose?: string;
   plan: SubscriptionPlan;
@@ -68,18 +67,6 @@ export interface SessionRecord {
   rememberMe: boolean;
   expiresAt: string;
   createdAt: string;
-}
-
-export interface VerificationToken {
-  email: string;
-  code: string;
-  expiresAt: string;
-}
-
-export interface PasswordResetToken {
-  email: string;
-  token: string;
-  expiresAt: string;
 }
 
 export interface Workspace {
@@ -423,8 +410,6 @@ export interface SaturiaDatabase {
   users: User[];
   profiles: UserProfile[];
   sessions: SessionRecord[];
-  verificationTokens: VerificationToken[];
-  passwordResetTokens: PasswordResetToken[];
   workspaces: Workspace[];
   workspaceMembers: WorkspaceMember[];
   invitations: WorkspaceInvitation[];

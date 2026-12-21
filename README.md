@@ -21,10 +21,7 @@ Untuk penggunaan lokal, jalankan aplikasi dengan `npm run dev`, lalu buka `http:
    - Konfirmasi kata sandi
    - Jenis skala kasus atau organisasi
 4. Pilih **Buat Akun**.
-5. Masukkan kode verifikasi 6 digit yang ditampilkan saat verifikasi email.
-6. Setelah berhasil, lanjutkan ke pengaturan awal workspace.
-
-Kode verifikasi dapat diminta ulang dengan memilih **Kirim ulang kode**.
+5. Setelah akun dibuat, lanjutkan ke pengaturan awal workspace.
 
 ## Masuk dan Keluar
 
@@ -37,16 +34,12 @@ Untuk masuk:
 
 Untuk keluar, buka menu profil atau sisi atas aplikasi, lalu pilih **Keluar**.
 
-Jika lupa kata sandi:
-
-1. Pilih **Lupa kata sandi?** pada halaman masuk.
-2. Masukkan alamat email akun.
-3. Ambil kode atur ulang yang ditampilkan.
-4. Masukkan kode dan kata sandi baru.
+Untuk mengubah kata sandi saat masih masuk, buka **Pengaturan Profil** dan isi kata sandi saat ini
+serta kata sandi baru. Pemulihan kata sandi lewat email tidak tersedia.
 
 ## Mencoba Akun Demo
 
-Pada halaman masuk, pilih **Masuk ke Akun Demo (demo@saturia.io)** untuk membuka simulasi workspace UMKM, Personal, Organisasi, dan Komunitas yang sudah berisi contoh data.
+Pada halaman masuk, pilih **Masuk ke Akun Demo (demo@saturia.io)** untuk membuka simulasi workspace UMKM, Personal, Organisasi, dan Komunitas yang sudah berisi contoh data. Jika baris data demo terhapus, aplikasi memulihkannya saat akun demo dimasuki kembali. Untuk pemulihan manual, jalankan `npm run db:seed`; proses ini menggabungkan data demo dan tidak menghapus data lain.
 
 Gunakan akun demo hanya untuk percobaan. Jangan memasukkan data rahasia atau data operasional nyata ke lingkungan demo.
 
@@ -161,7 +154,7 @@ Saat server dimulai, tabel PostgreSQL diperbarui atau dibuat secara otomatis.
 | `npm run db:migrate` | Buat/perbarui tabel |
 | `npm run db:schema` | Cetak skema SQL (salinan ada di `db/schema.sql`) |
 | `npm run db:stats` | Jumlah baris per tabel |
-| `npm run db:seed` | Isi data demo (hanya bila database kosong) |
+| `npm run db:seed` | Isi/pulihkan data demo tanpa menghapus data lain |
 | `npm run db:import -- [file] [--replace]` | Impor dari JSON lama (default `.data/saturia-store.json`) |
 
 ## Catatan arsitektur
@@ -217,9 +210,9 @@ Buka **Site configuration** → **Environment variables** dan tambahkan:
 | `APP_URL` | URL site Netlify, misalnya `https://nama-site.netlify.app` |
 | `SATURIA_ADMIN_PASSCODE` | Passcode admin yang kuat, jika digunakan |
 
-Jika email diaktifkan, tambahkan juga `RESEND_API_KEY` dan `EMAIL_FROM`. Jangan memasukkan secret ke
-source code atau commit file `.env`. Pilih environment **Production**; tambahkan **Deploy previews**
-jika preview juga perlu mengakses database/API.
+Fitur pendaftaran tidak memerlukan konfigurasi email. Jangan memasukkan secret ke source code atau commit
+file `.env`. Pastikan scope **Functions** aktif dan pilih environment
+**Production**; tambahkan **Deploy previews** jika preview juga perlu mengakses database/API.
 
 ### 4. Deploy dan cek
 

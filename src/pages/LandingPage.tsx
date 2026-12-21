@@ -22,7 +22,7 @@ import type { StatPillarDatum } from '../components/StatsScene3D.tsx';
 import { ModalDialog, RevealBlock, TiltCard3D } from '../components/MotionPrimitives.tsx';
 import { SaturiaLogo } from '../components/SaturiaLogo.tsx';
 
-export type AuthRouteMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
+export type AuthRouteMode = 'login' | 'register';
 
 interface LandingPageProps {
   onNavigateAuth: (mode: AuthRouteMode, plan?: SubscriptionPlan) => void;

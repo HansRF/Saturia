@@ -37,7 +37,6 @@ export function sanitizeUser(user: User) {
     fullName: user.fullName,
     email: user.email,
     platformRole: user.platformRole,
-    emailVerified: user.emailVerified,
     onboardingCompleted: user.onboardingCompleted,
     primaryPurpose: user.primaryPurpose,
     plan: user.plan,
@@ -59,10 +58,11 @@ export function parseCookies(cookieHeader: string | undefined): Record<string, s
   return result;
 }
 
-export function setSessionCookie(res: Response, token: string, maxAgeSeconds: number) {
+export function setSessionCookie(res: Response, token: string, maxAgeSeconds?: number) {
+  const maxAge = maxAgeSeconds === undefined ? '' : `; Max-Age=${maxAgeSeconds}`;
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=${maxAgeSeconds}`,
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned${maxAge}`,
   );
 }
 

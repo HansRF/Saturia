@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS "users" (
   "password_hash" TEXT NOT NULL DEFAULT '',
   "password_salt" TEXT NOT NULL DEFAULT '',
   "platform_role" TEXT NOT NULL DEFAULT '',
-  "email_verified" BOOLEAN NOT NULL DEFAULT FALSE,
   "onboarding_completed" BOOLEAN NOT NULL DEFAULT FALSE,
   "primary_purpose" TEXT,
   "plan" TEXT NOT NULL DEFAULT '',
@@ -45,23 +44,6 @@ CREATE TABLE IF NOT EXISTS "sessions" (
 );
 CREATE INDEX IF NOT EXISTS "idx_sessions_user_id" ON "sessions" ("user_id");
 CREATE INDEX IF NOT EXISTS "idx_sessions_expires_at" ON "sessions" ("expires_at");
-
-CREATE TABLE IF NOT EXISTS "verification_tokens" (
-  "email" TEXT NOT NULL DEFAULT '',
-  "code" TEXT NOT NULL DEFAULT '',
-  "expires_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
-  "ord" DOUBLE PRECISION NOT NULL DEFAULT 0,
-  PRIMARY KEY ("email")
-);
-
-CREATE TABLE IF NOT EXISTS "password_reset_tokens" (
-  "email" TEXT NOT NULL DEFAULT '',
-  "token" TEXT NOT NULL DEFAULT '',
-  "expires_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
-  "ord" DOUBLE PRECISION NOT NULL DEFAULT 0,
-  PRIMARY KEY ("token")
-);
-CREATE INDEX IF NOT EXISTS "idx_password_reset_tokens_email" ON "password_reset_tokens" ("email");
 
 CREATE TABLE IF NOT EXISTS "workspaces" (
   "id" TEXT NOT NULL DEFAULT '',

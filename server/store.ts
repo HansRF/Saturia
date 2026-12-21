@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { SaturiaDatabase } from './types.ts';
-import { dbImportAll, dbIsEmpty, dbMutate, dbPurgeExpired, dbRead, initDb } from './db.ts';
+import { dbImportAll, dbIsEmpty, dbMutate, dbPurgeExpired, dbRead, initDb, TABLES } from './db.ts';
 function makeScryptPair(password: string): { hash: string; salt: string } {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -28,7 +28,6 @@ function createInitialSeed(): SaturiaDatabase {
         passwordHash: demoCred.hash,
         passwordSalt: demoCred.salt,
         platformRole: 'user',
-        emailVerified: true,
         onboardingCompleted: true,
         primaryPurpose: 'UMKM Menengah',
         plan: 'business',
@@ -42,7 +41,6 @@ function createInitialSeed(): SaturiaDatabase {
         passwordHash: teamCred.hash,
         passwordSalt: teamCred.salt,
         platformRole: 'user',
-        emailVerified: true,
         onboardingCompleted: true,
         primaryPurpose: 'Korporasi / Instansi',
         plan: 'business',
@@ -73,8 +71,6 @@ function createInitialSeed(): SaturiaDatabase {
       },
     ],
     sessions: [],
-    verificationTokens: [],
-    passwordResetTokens: [],
     workspaces: [
       {
         id: wsBusiness,
@@ -886,15 +882,20 @@ export async function readStore(): Promise<SaturiaDatabase> {
 }
 
 export async function ensureDemoData(): Promise<void> {
-  const current = await dbRead();
   const seed = createInitialSeed();
-  const hasDemoUser = current.users.some((user) => user.id === 'usr_demo_01');
-  const hasDemoWorkspace = current.workspaces.some((workspace) => workspace.id === 'ws_demo_business');
-  const hasDemoMembership = current.workspaceMembers.some(
-    (membership) => membership.userId === 'usr_demo_01' && membership.workspaceId === 'ws_demo_business',
-  );
+  const current = await dbRead({ fresh: true });
+  const seedRows = seed as unknown as Record<string, Array<Record<string, unknown>>>;
+  const currentRows = current as unknown as Record<string, Array<Record<string, unknown>>>;
+  const hasMissingDemoRows = TABLES.some(({ coll, key }) => {
+    const existingKeys = new Set(
+      (currentRows[coll] ?? []).map((row) => key.map((field) => String(row[field])).join('\u0001')),
+    );
+    return (seedRows[coll] ?? []).some(
+      (row) => !existingKeys.has(key.map((field) => String(row[field])).join('\u0001')),
+    );
+  });
 
-  if (!hasDemoUser || !hasDemoWorkspace || !hasDemoMembership) {
+  if (hasMissingDemoRows) {
     await dbImportAll(seed);
   }
 }
