@@ -17,7 +17,6 @@ import {
   verifyPassword,
   type AuthedRequest,
 } from './auth.ts';
-import { sendPasswordResetEmail, sendVerificationEmail } from './email.ts';
 import { getAllowedRolesForWorkspace, getPermissionsForRole, ROLE_MATRIX_SUMMARY } from './rbac.ts';
 import { getTierMeta } from '../src/lib/tiers.ts';
 import { formatIDR } from '../src/lib/currency.ts';
@@ -174,7 +173,6 @@ export function registerApiRoutes(app: Express) {
           passwordHash: hash,
           passwordSalt: salt,
           platformRole: 'user' as const,
-          emailVerified: false,
           onboardingCompleted: false,
           plan: initialPlan,
           status: 'active' as const,
@@ -192,14 +190,6 @@ export function registerApiRoutes(app: Express) {
           updatedAt: now,
         });
 
-        const code = String(crypto.randomInt(100000, 999999));
-        db.verificationTokens = db.verificationTokens.filter((t) => t.email !== cleanEmail);
-        db.verificationTokens.push({
-          email: cleanEmail,
-          code,
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-        });
-
         const token = generateToken(32);
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
         db.sessions.push({
@@ -215,18 +205,18 @@ export function registerApiRoutes(app: Express) {
           userId,
           null,
           'Selamat Datang di SATURIA',
-          'Verifikasi email Anda dan selesaikan penyiapan workspace untuk memulai.',
+          'Selesaikan penyiapan workspace untuk memulai.',
           'system',
         );
 
-        return { conflict: false as const, user, token, verificationCode: code };
+        return { conflict: false as const, user, token };
       });
 
       if (result.conflict) {
         res.status(409).json({ error: 'Akun dengan email ini sudah terdaftar.' });
         return;
       }
-      void sendVerificationEmail(cleanEmail, result.verificationCode);
+      setSessionCookie(res, result.token);
 
       res.status(201).json({
         token: result.token,
@@ -272,9 +262,7 @@ export function registerApiRoutes(app: Express) {
         });
       });
 
-      if (remember) {
-        setSessionCookie(res, token, Math.floor(ttlMs / 1000));
-      }
+      setSessionCookie(res, token, remember ? Math.floor(ttlMs / 1000) : undefined);
 
       res.json({ token, user: sanitizeUser(user) });
     } catch (err) {
@@ -339,121 +327,40 @@ export function registerApiRoutes(app: Express) {
     }
   });
 
-  router.post('/auth/verify-email', requireAuth, async (req: AuthedRequest, res) => {
+  router.put('/auth/password', requireAuth, async (req: AuthedRequest, res) => {
     try {
-      const { code } = req.body ?? {};
-      const cleanCode = typeof code === 'string' ? code.trim() : '';
-      const email = req.authUser!.email;
-
-      const out = await mutateStore((db) => {
-        const record = db.verificationTokens.find((t) => t.email === email && t.code === cleanCode);
-        if (!record || new Date(record.expiresAt).getTime() < Date.now()) {
-          return { valid: false as const };
-        }
-        const user = db.users.find((u) => u.id === req.authUser!.id);
-        if (user) user.emailVerified = true;
-        db.verificationTokens = db.verificationTokens.filter((t) => t.email !== email);
-        return { valid: true as const, user: user ? sanitizeUser(user) : null };
-      });
-
-      if (!out.valid) {
-        res.status(400).json({ error: 'Kode verifikasi tidak valid atau sudah kedaluwarsa.' });
+      const { currentPassword, newPassword, confirmPassword } = req.body ?? {};
+      if (typeof currentPassword !== 'string' || !currentPassword) {
+        res.status(400).json({ error: 'Kata sandi saat ini wajib diisi.' });
         return;
       }
-      res.json({ ok: true, user: out.user });
-    } catch (err) {
-      console.error('Verify email error:', err);
-      res.status(500).json({ error: 'Verifikasi email gagal.' });
-    }
-  });
-
-  router.post('/auth/resend-verification', requireAuth, async (req: AuthedRequest, res) => {
-    try {
-      const email = req.authUser!.email;
-      const code = String(crypto.randomInt(100000, 999999));
-      await mutateStore((db) => {
-        db.verificationTokens = db.verificationTokens.filter((t) => t.email !== email);
-        db.verificationTokens.push({
-          email,
-          code,
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-        });
-      });
-      void sendVerificationEmail(email, code);
-      res.json({ ok: true, message: 'Kode verifikasi baru telah dikirim ke email Anda.' });
-    } catch (err) {
-      console.error('Resend verification error:', err);
-      res.status(500).json({ error: 'Tidak dapat mengirim ulang kode verifikasi.' });
-    }
-  });
-
-  router.post('/auth/forgot-password', async (req, res) => {
-    try {
-      const { email } = req.body ?? {};
-      const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-      if (!cleanEmail) {
-        res.status(400).json({ error: 'Silakan masukkan alamat email Anda.' });
-        return;
-      }
-      await mutateStore((db) => {
-        const user = db.users.find((u) => u.email === cleanEmail);
-        if (!user) return;
-        const token = generateToken(16).slice(0, 12).toUpperCase();
-        db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.email !== cleanEmail);
-        db.passwordResetTokens.push({
-          email: cleanEmail,
-          token,
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-        });
-        void sendPasswordResetEmail(cleanEmail, token);
-      });
-      res.json({
-        ok: true,
-        message: 'Jika akun terdaftar dengan email tersebut, kode atur ulang kata sandi telah dibuat.',
-      });
-    } catch (err) {
-      console.error('Forgot password error:', err);
-      res.status(500).json({ error: 'Tidak dapat memproses permintaan atur ulang kata sandi.' });
-    }
-  });
-
-  router.post('/auth/reset-password', async (req, res) => {
-    try {
-      const { email, token, newPassword, confirmPassword } = req.body ?? {};
-      const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-      const cleanToken = typeof token === 'string' ? token.trim().toUpperCase() : '';
       if (typeof newPassword !== 'string' || newPassword.length < 8) {
         res.status(400).json({ error: 'Kata sandi baru minimal harus 8 karakter.' });
         return;
       }
       if (newPassword !== confirmPassword) {
-        res.status(400).json({ error: 'Kata sandi tidak cocok.' });
+        res.status(400).json({ error: 'Konfirmasi kata sandi baru tidak cocok.' });
         return;
       }
 
-      const ok = await mutateStore((db) => {
-        const match = db.passwordResetTokens.find(
-          (t) => t.email === cleanEmail && t.token === cleanToken && new Date(t.expiresAt).getTime() > Date.now(),
-        );
-        if (!match) return false;
-        const user = db.users.find((u) => u.email === cleanEmail);
-        if (!user) return false;
+      const changed = await mutateStore((db) => {
+        const user = db.users.find((item) => item.id === req.authUser!.id);
+        if (!user || !verifyPassword(currentPassword, user.passwordHash, user.passwordSalt)) return false;
         const { hash, salt } = hashPassword(newPassword);
         user.passwordHash = hash;
         user.passwordSalt = salt;
-        db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.email !== cleanEmail);
-        db.sessions = db.sessions.filter((s) => s.userId !== user.id);
+        db.sessions = db.sessions.filter((session) => session.userId !== user.id || session.token === req.authToken);
         return true;
       });
 
-      if (!ok) {
-        res.status(400).json({ error: 'Kode atur ulang tidak valid atau sudah kedaluwarsa.' });
+      if (!changed) {
+        res.status(400).json({ error: 'Kata sandi saat ini salah.' });
         return;
       }
       res.json({ ok: true });
     } catch (err) {
-      console.error('Reset password error:', err);
-      res.status(500).json({ error: 'Gagal mengatur ulang kata sandi.' });
+      console.error('Password change error:', err);
+      res.status(500).json({ error: 'Gagal mengubah kata sandi.' });
     }
   });
 
@@ -570,7 +477,6 @@ export function registerApiRoutes(app: Express) {
           adminUser.platformRole = 'super_admin';
           adminUser.passwordHash = hash;
           adminUser.passwordSalt = salt;
-          adminUser.emailVerified = true;
           adminUser.onboardingCompleted = true;
         } else {
           adminUser = {
@@ -580,7 +486,6 @@ export function registerApiRoutes(app: Express) {
             passwordHash: hash,
             passwordSalt: salt,
             platformRole: 'super_admin',
-            emailVerified: true,
             onboardingCompleted: true,
             primaryPurpose: 'Administrasi Platform',
             plan: 'enterprise',

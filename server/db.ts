@@ -79,7 +79,7 @@ export const TABLES: TableSpec[] = [
     ['id'],
     [
       'id:text', 'fullName:text', 'email:text', 'passwordHash:text', 'passwordSalt:text',
-      'platformRole:text', 'emailVerified:bool', 'onboardingCompleted:bool', 'primaryPurpose:text?',
+      'platformRole:text', 'onboardingCompleted:bool', 'primaryPurpose:text?',
       'plan:text', 'status:text', 'createdAt:ts',
     ],
   ),
@@ -100,10 +100,6 @@ export const TABLES: TableSpec[] = [
     ['token:text', 'userId:text', 'rememberMe:bool', 'expiresAt:ts', 'createdAt:ts'],
     { fks: { userId: 'users' }, idx: [['expiresAt']] },
   ),
-  table('verificationTokens', 'verification_tokens', ['email'], ['email:text', 'code:text', 'expiresAt:ts']),
-  table('passwordResetTokens', 'password_reset_tokens', ['token'], ['email:text', 'token:text', 'expiresAt:ts'], {
-    idx: [['email']],
-  }),
   table(
     'workspaces',
     'workspaces',
@@ -338,7 +334,7 @@ const SPEC_BY_COLL = new Map<Coll, TableSpec>(TABLES.map((t) => [t.coll, t]));
 
 // Koleksi di SaturiaDatabase harus 1:1 dengan TABLES (dicek saat startup).
 const EXPECTED_COLLECTIONS: Coll[] = [
-  'users', 'profiles', 'sessions', 'verificationTokens', 'passwordResetTokens', 'workspaces',
+  'users', 'profiles', 'sessions', 'workspaces',
   'workspaceMembers', 'invitations', 'projects', 'tasks', 'goals', 'timeEntries', 'businessProfiles',
   'products', 'customers', 'suppliers', 'orders', 'stockMovements', 'transactions', 'budgets',
   'receivablesPayables', 'listings', 'inquiries', 'communities', 'communityMembers', 'communityPosts',
@@ -789,9 +785,9 @@ function cacheEnabled(): boolean {
   return !(process.env.VERCEL || process.env.NETLIFY);
 }
 
-export async function dbRead(): Promise<SaturiaDatabase> {
+export async function dbRead(options: { fresh?: boolean } = {}): Promise<SaturiaDatabase> {
   await initDb();
-  if (!cacheEnabled()) return (await loadAll(getPool())).db;
+  if (options.fresh || !cacheEnabled()) return (await loadAll(getPool())).db;
   if (cache) return cache;
   if (!cacheLoading) {
     cacheLoading = loadAll(getPool())
@@ -898,14 +894,12 @@ export async function dbCounts(): Promise<Record<string, number>> {
   return out;
 }
 
-/** Membersihkan sesi dan token kedaluwarsa. */
+/** Membersihkan sesi kedaluwarsa. */
 export async function dbPurgeExpired(): Promise<number> {
   await initDb();
   let total = 0;
-  for (const tbl of ['sessions', 'verification_tokens', 'password_reset_tokens']) {
-    const res = await getPool().query(`DELETE FROM ${q(tbl)} WHERE expires_at < now()`);
-    total += res.rowCount ?? 0;
-  }
+  const res = await getPool().query(`DELETE FROM ${q('sessions')} WHERE expires_at < now()`);
+  total += res.rowCount ?? 0;
   if (total > 0) invalidateCache();
   return total;
 }

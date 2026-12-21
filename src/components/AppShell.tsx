@@ -127,6 +127,12 @@ export function AppShell({
   const [pPhone, setPPhone] = useState(profile?.phone ?? '');
   const [pBio, setPBio] = useState(profile?.bio ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const currentTier = getTierMeta(
     activeWorkspace.ownerId === user.id ? user.plan : (activeWorkspace.ownerPlan ?? user.plan),
   );
@@ -199,6 +205,32 @@ export function AppShell({
       setProfileOpen(false);
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError(null);
+    setPasswordSuccess(null);
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      await apiFetch('/api/auth/password', {
+        method: 'PUT',
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword: confirmNewPassword }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPasswordSuccess('Kata sandi berhasil diubah.');
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : 'Gagal mengubah kata sandi.');
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -531,6 +563,11 @@ export function AppShell({
                           setPLocation(profile?.location ?? '');
                           setPPhone(profile?.phone ?? '');
                           setPBio(profile?.bio ?? '');
+                          setCurrentPassword('');
+                          setNewPassword('');
+                          setConfirmNewPassword('');
+                          setPasswordError(null);
+                          setPasswordSuccess(null);
                           setProfileOpen(true);
                         }}
                         className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#171329] hover:bg-[#FAF9FF]"
@@ -725,6 +762,60 @@ export function AppShell({
               className="rounded-xl bg-[#6D28D9] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3B0764]"
             >
               {savingProfile ? 'Menyimpan...' : 'Simpan Profil'}
+            </button>
+          </div>
+        </form>
+        <form onSubmit={handleChangePassword} className="mt-6 space-y-4 border-t border-slate-100 pt-5">
+          <div>
+            <h3 className="text-sm font-bold text-[#171329]">Ubah Kata Sandi</h3>
+            <p className="mt-1 text-xs text-[#77748A]">Masukkan kata sandi saat ini untuk mengatur kata sandi baru.</p>
+          </div>
+          {passwordError && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-[#DC2626]">
+              {passwordError}
+            </p>
+          )}
+          {passwordSuccess && (
+            <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#16A34A]">
+              {passwordSuccess}
+            </p>
+          )}
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Kata sandi saat ini"
+            className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Kata sandi baru (min. 8 karakter)"
+            className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={confirmNewPassword}
+            onChange={(e) => setConfirmNewPassword(e.target.value)}
+            placeholder="Konfirmasi kata sandi baru"
+            className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
+          />
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={changingPassword}
+              className="rounded-xl bg-[#3B0764] px-4 py-2 text-sm font-semibold text-white hover:bg-[#6D28D9] disabled:opacity-60"
+            >
+              {changingPassword ? 'Mengubah...' : 'Ubah Kata Sandi'}
             </button>
           </div>
         </form>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, KeyRound, Mail, ShieldAlert, UserCheck } from 'lucide-react';
+import { ArrowLeft, ShieldAlert, UserCheck } from 'lucide-react';
 import { apiFetch, setAuthToken } from '../lib/api.ts';
 import { FEATURE_TIERS } from '../lib/tiers.ts';
 import type { AuthUser, SubscriptionPlan } from '../types/saturia.ts';
@@ -9,7 +9,6 @@ import { SaturiaLogo } from '../components/SaturiaLogo.tsx';
 interface AuthPagesProps {
   mode: AuthRouteMode;
   initialPlan?: SubscriptionPlan;
-  currentUser: AuthUser | null;
   onChangeMode: (mode: AuthRouteMode) => void;
   onBackHome: () => void;
   onAuthSuccess: (user: AuthUser) => void;
@@ -18,20 +17,16 @@ interface AuthPagesProps {
 export function AuthPages({
   mode,
   initialPlan,
-  currentUser,
   onChangeMode,
   onBackHome,
   onAuthSuccess,
 }: AuthPagesProps) {
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState(currentUser?.email ?? '');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [selectedTier, setSelectedTier] = useState<SubscriptionPlan>(initialPlan ?? 'free');
   const [rememberMe, setRememberMe] = useState(false);
-
-  const [verifyCode, setVerifyCode] = useState('');
-  const [resetToken, setResetToken] = useState('');
 
   const [adminTab, setAdminTab] = useState(false);
   const [adminStatus, setAdminStatus] = useState<{ claimed: boolean; envPasscodeConfigured: boolean } | null>(null);
@@ -39,11 +34,8 @@ export function AuthPages({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
   useEffect(() => {
     setError(null);
-    setSuccessMsg(null);
   }, [mode, adminTab]);
 
   useEffect(() => {
@@ -67,17 +59,12 @@ export function AuthPages({
     }
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>(
-        '/api/auth/register',
-        {
-          method: 'POST',
-          body: JSON.stringify({ fullName, email, password, confirmPassword, plan: selectedTier }),
-        },
-      );
+      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ fullName, email, password, confirmPassword, plan: selectedTier }),
+      });
       setAuthToken(res.token);
-      setEmail(res.user.email);
       onAuthSuccess(res.user);
-      onChangeMode('verify');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pendaftaran gagal.');
     } finally {
@@ -135,73 +122,6 @@ export function AuthPages({
       onAuthSuccess(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Inisialisasi Admin gagal.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await apiFetch<{ ok: boolean; user: AuthUser }>('/api/auth/verify-email', {
-        method: 'POST',
-        body: JSON.stringify({ code: verifyCode }),
-      });
-      onAuthSuccess(res.user);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verifikasi gagal.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResendCode = async () => {
-    setError(null);
-    try {
-      await apiFetch<{ ok: boolean; message?: string }>('/api/auth/resend-verification', {
-        method: 'POST',
-      });
-      setSuccessMsg('Kode verifikasi baru telah dikirim ke email Anda.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengirim ulang kode.');
-    }
-  };
-
-  const handleForgot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await apiFetch<{ message: string }>('/api/auth/forgot-password', {
-        method: 'POST',
-        body: JSON.stringify({ email }),
-      });
-      setSuccessMsg(res.message);
-      onChangeMode('reset');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengirim kode atur ulang.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      await apiFetch('/api/auth/reset-password', {
-        method: 'POST',
-        body: JSON.stringify({ email, token: resetToken, newPassword: password, confirmPassword }),
-      });
-      setSuccessMsg('Kata sandi berhasil diperbarui! Silakan masuk dengan kata sandi baru.');
-      setPassword('');
-      setConfirmPassword('');
-      onChangeMode('login');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengatur ulang kata sandi.');
     } finally {
       setLoading(false);
     }
@@ -267,13 +187,6 @@ export function AuthPages({
           <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-[#DC2626]">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
-          </div>
-        )}
-
-        {successMsg && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-[#16A34A]">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{successMsg}</span>
           </div>
         )}
 
@@ -395,13 +308,6 @@ export function AuthPages({
                   />
                   <span>Ingat saya</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => onChangeMode('forgot')}
-                  className="font-semibold text-[#6D28D9] hover:underline"
-                >
-                  Lupa kata sandi?
-                </button>
               </div>
               <button
                 type="submit"
@@ -535,124 +441,6 @@ export function AuthPages({
           </div>
         )}
 
-        {mode === 'verify' && (
-          <form onSubmit={handleVerifyEmail} className="space-y-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#6D28D9]">
-              <Mail className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="font-display text-2xl font-bold text-[#171329]">Verifikasi email Anda</h1>
-              <p className="mt-1 text-sm text-[#77748A]">
-                Masukkan kode verifikasi 6 digit untuk <strong>{currentUser?.email || email}</strong>.
-              </p>
-            </div>
-            <input
-              required
-              value={verifyCode}
-              onChange={(e) => setVerifyCode(e.target.value)}
-              placeholder="Kode 6 digit"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2.5 text-center font-mono text-lg tracking-widest focus:border-[#6D28D9] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[#F97316] px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600"
-            >
-              {loading ? 'Memverifikasi...' : 'Verifikasi & Lanjut ke Pengaturan Awal'}
-            </button>
-            <div className="flex items-center justify-between text-xs pt-1">
-              <button type="button" onClick={handleResendCode} className="font-semibold text-[#6D28D9] hover:underline">
-                Kirim ulang kode
-              </button>
-              {currentUser && (
-                <button
-                  type="button"
-                  onClick={() => onAuthSuccess(currentUser)}
-                  className="text-[#77748A] hover:text-[#171329]"
-                >
-                  Verifikasi nanti
-                </button>
-              )}
-            </div>
-          </form>
-        )}
-
-        {mode === 'forgot' && (
-          <form onSubmit={handleForgot} className="space-y-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#6D28D9]">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="font-display text-2xl font-bold text-[#171329]">Atur ulang kata sandi</h1>
-              <p className="mt-1 text-sm text-[#77748A]">
-                Masukkan email akun Anda untuk membuat kode atur ulang kata sandi.
-              </p>
-            </div>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="anda@domain.id"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2.5 text-sm"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[#F97316] px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600"
-            >
-              {loading ? 'Mengirim...' : 'Kirim Kode Atur Ulang'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeMode('login')}
-              className="w-full text-center text-xs font-semibold text-[#6D28D9] hover:underline"
-            >
-              Kembali ke Masuk
-            </button>
-          </form>
-        )}
-
-        {mode === 'reset' && (
-          <form onSubmit={handleReset} className="space-y-4">
-            <div>
-              <h1 className="font-display text-2xl font-bold text-[#171329]">Buat kata sandi baru</h1>
-              <p className="mt-1 text-sm text-[#77748A]">Masukkan kode atur ulang dan pilih kata sandi baru.</p>
-            </div>
-            <input
-              required
-              value={resetToken}
-              onChange={(e) => setResetToken(e.target.value)}
-              placeholder="Kode Atur Ulang"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2.5 font-mono text-sm uppercase"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Kata sandi baru"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2.5 text-sm"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Konfirmasi kata sandi baru"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2.5 text-sm"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[#F97316] px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600"
-            >
-              {loading ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
-            </button>
-          </form>
-        )}
       </div>
 
       <p className="text-center text-xs text-[#77748A]">SATURIA — Satu Platform, Solusi Operasional Terpadu.</p>

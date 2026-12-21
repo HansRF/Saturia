@@ -18,7 +18,6 @@ export interface AuthUser {
   email: string;
   demoMode?: boolean;
   platformRole: PlatformRole;
-  emailVerified: boolean;
   onboardingCompleted: boolean;
   primaryPurpose?: string;
   plan: SubscriptionPlan;
