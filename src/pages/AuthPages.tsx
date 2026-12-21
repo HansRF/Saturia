@@ -443,7 +443,7 @@ export function AuthPages({
 
       </div>
 
-      <p className="text-center text-xs text-[#77748A]">SATURIA — Satu Platform, Solusi Operasional Terpadu.</p>
+      <p className="text-center text-xs text-[#77748A]">SATURIA Satu Platform, Solusi Operasional Terpadu.</p>
     </div>
   );
 }

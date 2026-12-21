@@ -441,7 +441,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
 
   return (
     <div className="min-h-screen bg-[#FAF9FF] text-[#171329]">
-      {/* Header Sticky 3 Zona — Strict Top Bar Contract */}
+      {/* Header Sticky 3 Zona Strict Top Bar Contract */}
       <header
         className={`sticky top-0 z-40 transition-all duration-200 ${
           scrolled ? 'glass-nav border-b border-[#EDE9FE] shadow-xs' : 'bg-[#FAF9FF]/95'

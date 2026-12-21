@@ -166,7 +166,7 @@ export function DashboardOverview({
             Workspace {typeLabels[workspace.type] ?? workspace.type} · {workspace.industry}
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold text-[#171329]">
-            Selamat datang kembali, {user.fullName.split(' ')[0]} — {workspace.name}
+            Selamat datang kembali, {user.fullName.split(' ')[0]} {workspace.name}
           </h1>
           <p className="mt-1 text-sm text-[#77748A]">
             {workspace.description || 'Ringkasan real-time yang dihitung langsung dari data workspace Anda.'}
