@@ -13,6 +13,7 @@ import type {
   WorkspaceSummary,
 } from './types/saturia.ts';
 import { AppShell, type AppSection } from './components/AppShell.tsx';
+import { SaturiaLogo } from './components/SaturiaLogo.tsx';
 import { AuthPages } from './pages/AuthPages.tsx';
 import { LandingPage, type AuthRouteMode } from './pages/LandingPage.tsx';
 import { OnboardingPage } from './pages/OnboardingPage.tsx';
@@ -95,7 +96,7 @@ export default function App() {
         return me.workspaces[0]?.id ?? null;
       });
 
-      await loadNotifications();
+      void loadNotifications();
       return me;
     },
     [loadNotifications],
@@ -122,7 +123,7 @@ export default function App() {
           setActiveSection('admin');
           setView('app');
         }
-        await loadNotifications();
+        void loadNotifications();
       })
       .catch(() => {
         // No active cookie session; remain on landing page
@@ -222,12 +223,46 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-[#FAF9FF] flex items-center justify-center">
-        <div className="text-center space-y-2">
-          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#EDE9FE] border-t-[#6D28D9]" />
-          <p className="text-xs font-semibold text-[#77748A]">Memuat Ekosistem SATURIA...</p>
+      <main
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        aria-label="Memuat aplikasi SATURIA"
+        className="relative grid min-h-screen place-items-center overflow-hidden bg-[#FAF9FF] px-4"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              'radial-gradient(ellipse at 18% 28%, rgba(221, 214, 254, 0.55), transparent 38%), radial-gradient(ellipse at 82% 72%, rgba(254, 215, 170, 0.5), transparent 38%)',
+          }}
+        />
+        <div className="relative w-full max-w-sm rounded-3xl border border-white bg-white p-9 text-center shadow-xl shadow-[#3B0764]/10">
+          <div className="relative mx-auto mb-7 grid h-24 w-24 place-items-center">
+            <div className="absolute inset-0 rounded-full border-[3px] border-[#EDE9FE] border-t-[#F97316] border-r-[#6D28D9] animate-spin motion-reduce:animate-none" />
+            <div className="absolute inset-2 rounded-full border border-[#DDD6FE]" />
+            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#3B0764] shadow-lg shadow-[#3B0764]/20">
+              <SaturiaLogo size={38} showWordmark={false} light />
+            </div>
+            <span className="absolute right-0 top-3 h-3 w-3 rounded-full bg-[#F97316] shadow-[0_0_16px_4px_rgba(249,115,22,0.35)] animate-bounce motion-reduce:animate-none" />
+          </div>
+          <SaturiaLogo size={24} />
+          <p className="mt-4 text-sm font-semibold text-[#3B0764]">Menyinkronkan workspace Anda</p>
+          <p className="mt-1 text-xs text-[#77748A]">Sebentar, SATURIA sedang menyiapkan semuanya.</p>
+          <div aria-hidden="true" className="mt-6 flex justify-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#6D28D9] animate-bounce motion-reduce:animate-none" />
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-[#8B5CF6] animate-bounce motion-reduce:animate-none"
+              style={{ animationDelay: '120ms' }}
+            />
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-[#F97316] animate-bounce motion-reduce:animate-none"
+              style={{ animationDelay: '240ms' }}
+            />
+          </div>
         </div>
-      </div>
+      </main>
     );
   }
 
