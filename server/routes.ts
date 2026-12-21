@@ -17,6 +17,7 @@ import {
   verifyPassword,
   type AuthedRequest,
 } from './auth.ts';
+import { registerChatRoutes } from './chat.ts';
 import { getAllowedRolesForWorkspace, getPermissionsForRole, ROLE_MATRIX_SUMMARY } from './rbac.ts';
 import { getTierMeta } from '../src/lib/tiers.ts';
 import { formatIDR } from '../src/lib/currency.ts';
@@ -2772,6 +2773,9 @@ export function registerApiRoutes(app: Express) {
     const db = await readStore();
     res.json({ logs: db.auditLogs.filter((l) => l.workspaceId === req.workspace!.id).slice(0, 100) });
   });
+
+  // Chatbot asisten AI (Gemini)
+  registerChatRoutes(router);
 
   app.use('/api', router);
 }
