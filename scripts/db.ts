@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { closeDb, getAppliedOnInit, dbCounts, dbImportAll, dbIsEmpty, getSchemaSql, initDb } from '../server/db.ts';
+import { closeDb, getAppliedOnInit, dbCounts, dbImportAll, getSchemaSql, initDb } from '../server/db.ts';
 import { createInitialSeed } from '../server/store.ts';
 import type { SaturiaDatabase } from '../server/types.ts';
 
@@ -12,7 +12,7 @@ const HELP = `Perintah database SATURIA
   npm run db:migrate              Buat/perbarui tabel di PostgreSQL
   npm run db:schema               Cetak skema SQL (untuk disalin ke pgAdmin/DBeaver)
   npm run db:stats                Jumlah baris per tabel
-  npm run db:seed                 Isi data demo (hanya bila database masih kosong)
+  npm run db:seed                 Pulihkan data demo tanpa menghapus data lain
   npm run db:import -- [file]     Impor data dari JSON lama (default .data/saturia-store.json)
                                   tambahkan --replace untuk mengosongkan database dulu
 `;
@@ -41,12 +41,8 @@ async function main() {
       break;
     }
     case 'seed': {
-      if (!(await dbIsEmpty())) {
-        console.log('Database sudah berisi data. Seed dibatalkan (gunakan db:import --replace bila memang ingin menimpa).');
-        break;
-      }
       await dbImportAll(createInitialSeed());
-      console.log('Data demo dimasukkan. Login: demo@saturia.io / SaturiaDemo2026!');
+      console.log('Data demo dipulihkan tanpa menghapus data lain. Login: demo@saturia.io / SaturiaDemo2026!');
       break;
     }
     case 'import': {

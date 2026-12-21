@@ -101,7 +101,7 @@ export default function App() {
     [loadNotifications],
   );
 
-  // Restore cookie session on initial load if Remember Me is active
+  // Restore the browser session from the HttpOnly cookie on refresh.
   useEffect(() => {
     let active = true;
     apiFetch<MeResponse>('/api/auth/me')
@@ -111,9 +111,16 @@ export default function App() {
         setProfile(me.profile);
         setWorkspaces(me.workspaces);
         setUnreadCount(me.unreadNotifications);
+
         if (me.workspaces.length > 0) {
           setActiveWorkspaceId(me.workspaces[0].id);
           setActiveSection(getDefaultSectionForWorkspace(me.workspaces[0], me.user));
+          setView('app');
+        } else if (!me.user.onboardingCompleted && me.user.platformRole !== 'super_admin') {
+          setView('onboarding');
+        } else if (me.user.platformRole === 'super_admin') {
+          setActiveSection('admin');
+          setView('app');
         }
         await loadNotifications();
       })
@@ -151,12 +158,9 @@ export default function App() {
 
   const handleAuthSuccess = async (authedUser: AuthUser) => {
     setUser(authedUser);
+
     try {
       const me = await refreshContext();
-      // Right after registration, AuthPages calls onAuthSuccess then immediately switches to 'verify'
-      if (authMode === 'register' && !authedUser.emailVerified) {
-        return;
-      }
 
       if (!me.user.onboardingCompleted && me.workspaces.length === 0 && me.user.platformRole !== 'super_admin') {
         setView('onboarding');
@@ -242,7 +246,6 @@ export default function App() {
       <AuthPages
         mode={authMode}
         initialPlan={selectedPlan}
-        currentUser={user}
         onChangeMode={setAuthMode}
         onBackHome={() => setView('landing')}
         onAuthSuccess={handleAuthSuccess}
