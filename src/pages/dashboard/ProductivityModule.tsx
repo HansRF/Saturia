@@ -1,34 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
-  Clock,
   FolderKanban,
   ListTodo,
   MessageSquare,
   Paperclip,
-  Pause,
-  Play,
+  Pencil,
   Plus,
-  Square,
-  Target,
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import type {
-  Goal,
   Project,
   Task,
   TaskPriority,
   TaskStatus,
-  TimeEntry,
   WorkspaceMemberItem,
   WorkspaceSummary,
 } from '../../types/saturia.ts';
 import { ConfirmDialog, ModalDialog } from '../../components/MotionPrimitives.tsx';
 import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
-type ProdTab = 'kanban' | 'tasks' | 'projects' | 'calendar' | 'goals' | 'time';
+type ProdTab = 'kanban' | 'tasks' | 'projects' | 'calendar';
 
 const STATUS_COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: 'todo', label: 'Akan Dikerjakan' },
@@ -67,8 +61,6 @@ export function ProductivityModule({
   const [tab, setTab] = useState<ProdTab>('kanban');
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([]);
   const [members, setMembers] = useState<WorkspaceMemberItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +75,6 @@ export function ProductivityModule({
   const [tProjectId, setTProjectId] = useState('');
   const [tAssigneeId, setTAssigneeId] = useState('');
   const [tDueDate, setTDueDate] = useState('');
-  const [tEstimate, setTEstimate] = useState('60');
   const [deleteTaskTarget, setDeleteTaskTarget] = useState<Task | null>(null);
 
   // Task Detail (comments & attachments)
@@ -93,30 +84,25 @@ export function ProductivityModule({
 
   // Project modal
   const [projModalOpen, setProjModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [deleteProjectTarget, setDeleteProjectTarget] = useState<Project | null>(null);
   const [pName, setPName] = useState('');
   const [pDesc, setPDesc] = useState('');
   const [pDeadline, setPDeadline] = useState('');
   const [pDept, setPDept] = useState('');
 
-  // Goal modal
-  const [goalModalOpen, setGoalModalOpen] = useState(false);
-  const [gTitle, setGTitle] = useState('');
-  const [gCategory, setGCategory] = useState('Produktivitas');
-  const [gCurrent, setGCurrent] = useState('0');
-  const [gTarget, setGTarget] = useState('100');
-  const [gUnit, setGUnit] = useState('tugas');
-  const [gDeadline, setGDeadline] = useState('');
-
-  // Time tracker
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(0);
-  const [timerTaskId, setTimerTaskId] = useState('');
-  const [timerNote, setTimerNote] = useState('');
-  const [manualMinutes, setManualMinutes] = useState('30');
 
   // Kanban drag state
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [projectFilter, setProjectFilter] = useState('');
+  const [savingTask, setSavingTask] = useState(false);
+  const [savingProject, setSavingProject] = useState(false);
+  const [savingComment, setSavingComment] = useState(false);
+  const [savingAttachment, setSavingAttachment] = useState(false);
+  const taskSubmitLock = useRef(false);
+  const projectSubmitLock = useRef(false);
+  const commentSubmitLock = useRef(false);
+  const attachmentSubmitLock = useRef(false);
 
   const canWriteTasks = workspace.permissions.includes('tasks:write');
   const canWriteProjects = workspace.permissions.includes('projects:write');
@@ -124,17 +110,13 @@ export function ProductivityModule({
   const loadAll = useCallback(async () => {
     setError(null);
     try {
-      const [tRes, pRes, gRes, teRes, mRes] = await Promise.all([
+      const [tRes, pRes, mRes] = await Promise.all([
         apiFetch<{ tasks: Task[] }>(`/api/workspaces/${workspace.id}/tasks`),
         apiFetch<{ projects: Project[] }>(`/api/workspaces/${workspace.id}/projects`),
-        apiFetch<{ goals: Goal[] }>(`/api/workspaces/${workspace.id}/goals`),
-        apiFetch<{ timeEntries: TimeEntry[] }>(`/api/workspaces/${workspace.id}/time-entries`),
         apiFetch<{ members: WorkspaceMemberItem[] }>(`/api/workspaces/${workspace.id}/members`),
       ]);
       setTasks(tRes.tasks);
       setProjects(pRes.projects);
-      setGoals(gRes.goals);
-      setTimeEntries(teRes.timeEntries);
       setMembers(mRes.members);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data produktivitas.');
@@ -149,12 +131,6 @@ export function ProductivityModule({
 
   useRealtimeRefresh(loadAll, workspace.id);
 
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => setTimerSeconds((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [timerRunning]);
-
   const openNewTask = (status: TaskStatus = 'todo') => {
     setEditingTask(null);
     setTTitle('');
@@ -164,7 +140,6 @@ export function ProductivityModule({
     setTProjectId(projects[0]?.id ?? '');
     setTAssigneeId(members[0]?.userId ?? '');
     setTDueDate('');
-    setTEstimate('60');
     setTaskModalOpen(true);
   };
 
@@ -177,12 +152,29 @@ export function ProductivityModule({
     setTProjectId(t.projectId ?? '');
     setTAssigneeId(t.assigneeId ?? '');
     setTDueDate(t.dueDate);
-    setTEstimate(String(t.estimatedMinutes));
     setTaskModalOpen(true);
+  };
+
+  const syncProjectProgress = (nextTasks: Task[]) => {
+    setProjects((prev) =>
+      prev.map((project) => {
+        const projectTasks = nextTasks.filter((task) => task.projectId === project.id);
+        if (projectTasks.length === 0) return project.progress === 0 ? project : { ...project, progress: 0, status: 'active' };
+        const completed = projectTasks.filter((task) => task.status === 'completed').length;
+        const progress = Math.round((completed / projectTasks.length) * 100);
+        const status = progress >= 100 ? 'completed' : project.status === 'completed' ? 'active' : project.status;
+        return project.progress === progress && project.status === status
+          ? project
+          : { ...project, progress, status };
+      }),
+    );
   };
 
   const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (taskSubmitLock.current) return;
+    taskSubmitLock.current = true;
+    setSavingTask(true);
     const payload = {
       title: tTitle,
       description: tDesc,
@@ -191,26 +183,42 @@ export function ProductivityModule({
       projectId: tProjectId || null,
       assigneeId: tAssigneeId || null,
       dueDate: tDueDate,
-      estimatedMinutes: Number(tEstimate) || 60,
     };
-    if (editingTask) {
-      const res = await apiFetch<{ task: Task }>(`/api/workspaces/${workspace.id}/tasks/${editingTask.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      });
-      setTasks((prev) => prev.map((t) => (t.id === editingTask.id ? res.task : t)));
-    } else {
-      const res = await apiFetch<{ task: Task }>(`/api/workspaces/${workspace.id}/tasks`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      setTasks((prev) => [res.task, ...prev]);
+    try {
+      if (editingTask) {
+        const res = await apiFetch<{ task: Task }>(`/api/workspaces/${workspace.id}/tasks/${editingTask.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        setTasks((prev) => {
+          const nextTasks = prev.map((t) => (t.id === editingTask.id ? res.task : t));
+          syncProjectProgress(nextTasks);
+          return nextTasks;
+        });
+      } else {
+        const res = await apiFetch<{ task: Task }>(`/api/workspaces/${workspace.id}/tasks`, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        setTasks((prev) => {
+          const nextTasks = prev.some((task) => task.id === res.task.id) ? prev : [res.task, ...prev];
+          syncProjectProgress(nextTasks);
+          return nextTasks;
+        });
+      }
+      setTaskModalOpen(false);
+    } finally {
+      taskSubmitLock.current = false;
+      setSavingTask(false);
     }
-    setTaskModalOpen(false);
   };
 
   const handleMoveTaskStatus = async (taskId: string, nextStatus: TaskStatus) => {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
+    setTasks((prev) => {
+      const nextTasks = prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t));
+      syncProjectProgress(nextTasks);
+      return nextTasks;
+    });
     try {
       await apiFetch(`/api/workspaces/${workspace.id}/tasks/${taskId}`, {
         method: 'PATCH',
@@ -224,107 +232,116 @@ export function ProductivityModule({
   const handleDeleteTask = async () => {
     if (!deleteTaskTarget) return;
     await apiFetch(`/api/workspaces/${workspace.id}/tasks/${deleteTaskTarget.id}`, { method: 'DELETE' });
-    setTasks((prev) => prev.filter((t) => t.id !== deleteTaskTarget.id));
+    setTasks((prev) => {
+      const nextTasks = prev.filter((t) => t.id !== deleteTaskTarget.id);
+      syncProjectProgress(nextTasks);
+      return nextTasks;
+    });
     setDeleteTaskTarget(null);
   };
 
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detailTask || !commentText.trim()) return;
-    const res = await apiFetch<{ task: Task }>(
-      `/api/workspaces/${workspace.id}/tasks/${detailTask.id}/comments`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ body: commentText }),
-      },
-    );
-    setDetailTask(res.task);
-    setTasks((prev) => prev.map((t) => (t.id === res.task.id ? res.task : t)));
-    setCommentText('');
+    if (commentSubmitLock.current) return;
+    commentSubmitLock.current = true;
+    setSavingComment(true);
+    try {
+      const res = await apiFetch<{ task: Task }>(
+        `/api/workspaces/${workspace.id}/tasks/${detailTask.id}/comments`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ body: commentText }),
+        },
+      );
+      setDetailTask(res.task);
+      setTasks((prev) => prev.map((t) => (t.id === res.task.id ? res.task : t)));
+      setCommentText('');
+    } finally {
+      commentSubmitLock.current = false;
+      setSavingComment(false);
+    }
   };
 
   const handleAddAttachment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detailTask || !attachName.trim()) return;
+    if (attachmentSubmitLock.current) return;
+    attachmentSubmitLock.current = true;
+    setSavingAttachment(true);
     const nextAttachments = [
       ...detailTask.attachments,
       { id: `att_${Date.now()}`, name: attachName.trim(), sizeLabel: 'Lampiran', url: '#' },
     ];
-    const res = await apiFetch<{ task: Task }>(`/api/workspaces/${workspace.id}/tasks/${detailTask.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ attachments: nextAttachments }),
-    });
-    setDetailTask(res.task);
-    setTasks((prev) => prev.map((t) => (t.id === res.task.id ? res.task : t)));
-    setAttachName('');
+    try {
+      const res = await apiFetch<{ task: Task }>(`/api/workspaces/${workspace.id}/tasks/${detailTask.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ attachments: nextAttachments }),
+      });
+      setDetailTask(res.task);
+      setTasks((prev) => prev.map((t) => (t.id === res.task.id ? res.task : t)));
+      setAttachName('');
+    } finally {
+      attachmentSubmitLock.current = false;
+      setSavingAttachment(false);
+    }
   };
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch<{ project: Project }>(`/api/workspaces/${workspace.id}/projects`, {
-      method: 'POST',
-      body: JSON.stringify({ name: pName, description: pDesc, deadline: pDeadline, department: pDept }),
-    });
-    setProjects((prev) => [res.project, ...prev]);
-    setProjModalOpen(false);
-    setPName('');
-    setPDesc('');
-    setPDeadline('');
-    setPDept('');
+    if (projectSubmitLock.current) return;
+    projectSubmitLock.current = true;
+    setSavingProject(true);
+    try {
+      if (editingProject) {
+        const res = await apiFetch<{ project: Project }>(
+          `/api/workspaces/${workspace.id}/projects/${editingProject.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ name: pName, description: pDesc, deadline: pDeadline, department: pDept }),
+          },
+        );
+        setProjects((prev) => prev.map((project) => (project.id === res.project.id ? res.project : project)));
+      } else {
+        const res = await apiFetch<{ project: Project }>(`/api/workspaces/${workspace.id}/projects`, {
+          method: 'POST',
+          body: JSON.stringify({ name: pName, description: pDesc, deadline: pDeadline, department: pDept }),
+        });
+        setProjects((prev) => prev.some((project) => project.id === res.project.id) ? prev : [res.project, ...prev]);
+      }
+      setProjModalOpen(false);
+      setEditingProject(null);
+      setPName('');
+      setPDesc('');
+      setPDeadline('');
+      setPDept('');
+    } finally {
+      projectSubmitLock.current = false;
+      setSavingProject(false);
+    }
   };
 
-  const handleUpdateProjectProgress = async (p: Project, nextProgress: number) => {
-    const nextStatus = nextProgress >= 100 ? 'completed' : 'active';
-    const res = await apiFetch<{ project: Project }>(`/api/workspaces/${workspace.id}/projects/${p.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ progress: nextProgress, status: nextStatus }),
-    });
-    setProjects((prev) => prev.map((item) => (item.id === p.id ? res.project : item)));
+  const openEditProject = (project: Project) => {
+    setEditingProject(project);
+    setPName(project.name);
+    setPDesc(project.description);
+    setPDeadline(project.deadline);
+    setPDept(project.department ?? '');
+    setProjModalOpen(true);
   };
 
-  const handleCreateGoal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await apiFetch<{ goal: Goal }>(`/api/workspaces/${workspace.id}/goals`, {
-      method: 'POST',
-      body: JSON.stringify({
-        title: gTitle,
-        category: gCategory,
-        currentValue: Number(gCurrent),
-        targetValue: Number(gTarget),
-        unit: gUnit,
-        deadline: gDeadline,
-      }),
-    });
-    setGoals((prev) => [res.goal, ...prev]);
-    setGoalModalOpen(false);
-    setGTitle('');
+  const handleDeleteProject = async () => {
+    if (!deleteProjectTarget) return;
+    await apiFetch(`/api/workspaces/${workspace.id}/projects/${deleteProjectTarget.id}`, { method: 'DELETE' });
+    setProjects((prev) => prev.filter((project) => project.id !== deleteProjectTarget.id));
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.projectId === deleteProjectTarget.id ? { ...task, projectId: null } : task,
+      ),
+    );
+    setDeleteProjectTarget(null);
   };
 
-  const handleIncrementGoal = async (g: Goal, delta: number) => {
-    const nextVal = Math.max(0, g.currentValue + delta);
-    const res = await apiFetch<{ goal: Goal }>(`/api/workspaces/${workspace.id}/goals/${g.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ currentValue: nextVal }),
-    });
-    setGoals((prev) => prev.map((item) => (item.id === g.id ? res.goal : item)));
-  };
-
-  const handleSaveTimeEntry = async (mins: number) => {
-    if (mins <= 0) return;
-    const res = await apiFetch<{ timeEntry: TimeEntry }>(`/api/workspaces/${workspace.id}/time-entries`, {
-      method: 'POST',
-      body: JSON.stringify({
-        taskId: timerTaskId || null,
-        minutes: mins,
-        note: timerNote,
-      }),
-    });
-    setTimeEntries((prev) => [res.timeEntry, ...prev]);
-    setTimerRunning(false);
-    setTimerSeconds(0);
-    setTimerNote('');
-    loadAll();
-  };
 
   const filteredTasks = tasks.filter((t) => {
     if (projectFilter && t.projectId !== projectFilter) return false;
@@ -366,7 +383,14 @@ export function ProductivityModule({
           {canWriteProjects && (
             <button
               type="button"
-              onClick={() => setProjModalOpen(true)}
+              onClick={() => {
+                setEditingProject(null);
+                setPName('');
+                setPDesc('');
+                setPDeadline('');
+                setPDept('');
+                setProjModalOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EDE9FE] bg-white px-4 py-2 text-xs font-semibold text-[#3B0764] hover:border-[#6D28D9]"
             >
               <Plus className="h-4 w-4" />
@@ -384,8 +408,6 @@ export function ProductivityModule({
             { id: 'tasks', label: 'Daftar Tugas', icon: ListTodo },
             { id: 'projects', label: 'Proyek', icon: CheckCircle2 },
             { id: 'calendar', label: 'Kalender', icon: Calendar },
-            { id: 'goals', label: 'Target', icon: Target },
-            { id: 'time', label: 'Pelacakan Waktu', icon: Clock },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -570,7 +592,6 @@ export function ProductivityModule({
                       <th className="px-4 py-3">Prioritas</th>
                       <th className="px-4 py-3">Penanggung Jawab</th>
                       <th className="px-4 py-3">Tenggat</th>
-                      <th className="px-4 py-3 text-right">Tercatat</th>
                       <th className="px-4 py-3 text-right">Aksi</th>
                     </tr>
                   </thead>
@@ -592,7 +613,6 @@ export function ProductivityModule({
                         <td className="px-4 py-3 text-xs text-[#171329]">{PRIORITY_LABELS[t.priority]}</td>
                         <td className="px-4 py-3 text-xs text-[#77748A]">{memberName(t.assigneeId)}</td>
                         <td className="px-4 py-3 font-mono text-xs text-[#77748A] tabular-nums">{t.dueDate || 'Belum tersedia'}</td>
-                        <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">{t.loggedMinutes} mnt</td>
                         <td className="px-4 py-3 text-right">
                           {canWriteTasks && (
                             <div className="inline-flex items-center gap-2">
@@ -639,6 +659,11 @@ export function ProductivityModule({
                       </div>
                       <span className="font-mono text-sm font-bold text-[#F97316] tabular-nums">{p.progress}%</span>
                     </div>
+                    <div className="flex items-center">
+                      <span className="inline-flex max-w-full items-center rounded-lg border border-[#DDD6FE] bg-[#FAF9FF] px-2.5 py-1 text-[11px] font-semibold text-[#3B0764]">
+                        Departemen: {p.department?.trim() || 'Umum'}
+                      </span>
+                    </div>
                     <p className="text-xs text-[#77748A] leading-relaxed">{p.description}</p>
                     {(() => {
                       const projectTasks = tasks.filter((task) => task.projectId === p.id);
@@ -671,10 +696,19 @@ export function ProductivityModule({
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => handleUpdateProjectProgress(p, Math.min(100, p.progress + 10))}
-                            className="rounded-lg bg-[#FAF9FF] border border-[#EDE9FE] px-2 py-1 text-[11px] font-semibold text-[#3B0764] hover:border-[#6D28D9]"
+                            onClick={() => openEditProject(p)}
+                            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#EDE9FE] bg-white px-2 text-[11px] font-semibold text-[#6D28D9]"
                           >
-                            +10%
+                            <Pencil className="h-3 w-3" />
+                            Ubah
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteProjectTarget(p)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#DC2626] hover:bg-red-50"
+                            aria-label={`Hapus proyek ${p.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       )}
@@ -732,156 +766,6 @@ export function ProductivityModule({
             </div>
           )}
 
-          {/* GOALS */}
-          {tab === 'goals' && (
-            <div className="space-y-4">
-              <div className="flex justify-end">
-                {canWriteTasks && (
-                  <button
-                    type="button"
-                    onClick={() => setGoalModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#6D28D9] px-4 py-2 text-xs font-semibold text-white"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Tambah Target</span>
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {goals.length === 0 ? (
-                  <div className="md:col-span-2 rounded-2xl border border-[#EDE9FE] bg-white p-10 text-center text-sm text-[#77748A]">
-                    Belum ada target yang dipantau.
-                  </div>
-                ) : (
-                  goals.map((g) => {
-                    const pct = Math.min(100, Math.round((g.currentValue / Math.max(1, g.targetValue)) * 100));
-                    return (
-                      <div key={g.id} className="rounded-2xl border border-[#EDE9FE] bg-white p-5 space-y-3">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-xs font-semibold text-[#F97316]">{g.category}</p>
-                            <h3 className="font-display text-base font-bold text-[#171329]">{g.title}</h3>
-                          </div>
-                          <span className="font-mono text-sm font-bold text-[#6D28D9] tabular-nums">{pct}%</span>
-                        </div>
-                        <div className="h-2.5 w-full rounded-full bg-[#FAF9FF] overflow-hidden border border-[#EDE9FE]">
-                          <div className="h-full bg-gradient-to-r from-[#6D28D9] to-[#F97316]" style={{ width: `${pct}%` }} />
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-[#77748A]">
-                          <span className="font-mono tabular-nums">
-                            {g.currentValue} / {g.targetValue} {g.unit}
-                          </span>
-                          {canWriteTasks && (
-                            <button
-                              type="button"
-                              onClick={() => handleIncrementGoal(g, Math.max(1, Math.round(g.targetValue * 0.1)))}
-                              className="rounded-lg bg-[#EDE9FE] px-2.5 py-1 font-semibold text-[#3B0764] hover:bg-[#6D28D9] hover:text-white"
-                            >
-                              + Progres
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* TIME TRACKING */}
-          {tab === 'time' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-5 rounded-2xl border border-[#EDE9FE] bg-white p-6 space-y-4">
-                <h2 className="font-display text-base font-bold text-[#171329]">Pengatur Waktu Fokus & Tugas</h2>
-                <div className="rounded-2xl bg-[#FAF9FF] border border-[#EDE9FE] p-5 text-center">
-                  <p className="font-mono text-4xl font-bold text-[#3B0764] tabular-nums">
-                    {String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:
-                    {String(timerSeconds % 60).padStart(2, '0')}
-                  </p>
-                  <div className="mt-4 flex items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setTimerRunning((r) => !r)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#6D28D9] px-4 py-2 text-xs font-semibold text-white"
-                    >
-                      {timerRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                      <span>{timerRunning ? 'Jeda' : 'Mulai'}</span>
-                    </button>
-                    {timerSeconds > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleSaveTimeEntry(Math.max(1, Math.round(timerSeconds / 60)))}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2 text-xs font-semibold text-white"
-                      >
-                        <Square className="h-3.5 w-3.5" />
-                        <span>Simpan Catatan</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-2 border-t border-slate-100">
-                  <label className="block text-xs font-semibold text-[#171329]">Tautkan ke Tugas</label>
-                  <select
-                    value={timerTaskId}
-                    onChange={(e) => setTimerTaskId(e.target.value)}
-                    className="w-full rounded-xl border border-[#EDE9FE] bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="">Sesi Fokus Umum</option>
-                    {tasks.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    value={timerNote}
-                    onChange={(e) => setTimerNote(e.target.value)}
-                    placeholder="Catatan sesi..."
-                    className="w-full rounded-xl border border-[#EDE9FE] px-3 py-2 text-sm"
-                  />
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      value={manualMinutes}
-                      onChange={(e) => setManualMinutes(e.target.value)}
-                      className="w-24 rounded-xl border border-[#EDE9FE] px-3 py-2 text-sm font-mono tabular-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleSaveTimeEntry(Number(manualMinutes))}
-                      className="rounded-xl border border-[#EDE9FE] bg-[#FAF9FF] px-4 py-2 text-xs font-semibold text-[#171329] hover:border-[#6D28D9]"
-                    >
-                      Catat Menit Manual
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 rounded-2xl border border-[#EDE9FE] bg-white p-6">
-                <h2 className="font-display text-base font-bold text-[#171329] mb-4">Catatan Waktu Kerja</h2>
-                {timeEntries.length === 0 ? (
-                  <p className="text-sm text-[#77748A]">Belum ada entri waktu yang dicatat.</p>
-                ) : (
-                  <div className="divide-y divide-slate-100">
-                    {timeEntries.map((e) => (
-                      <div key={e.id} className="py-3 flex items-center justify-between gap-4">
-                        <div>
-                          <p className="text-sm font-semibold text-[#171329]">{e.taskTitle}</p>
-                          <p className="text-xs text-[#77748A]">{e.note || 'Sesi kerja tercatat'}</p>
-                        </div>
-                        <span className="font-mono text-sm font-bold text-[#6D28D9] tabular-nums">
-                          {e.minutes} mnt
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </>
       )}
 
@@ -981,22 +865,13 @@ export function ProductivityModule({
                 className="w-full rounded-xl border border-[#EDE9FE] px-3 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#171329] mb-1">Estimasi (mnt)</label>
-              <input
-                type="number"
-                value={tEstimate}
-                onChange={(e) => setTEstimate(e.target.value)}
-                className="w-full rounded-xl border border-[#EDE9FE] px-3 py-2 text-sm"
-              />
-            </div>
           </div>
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={() => setTaskModalOpen(false)} className="rounded-xl border px-4 py-2 text-sm">
               Batal
             </button>
-            <button type="submit" className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white">
-              {editingTask ? 'Simpan Perubahan' : 'Buat Tugas'}
+            <button type="submit" disabled={savingTask} className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+              {savingTask ? 'Menyimpan...' : editingTask ? 'Simpan Perubahan' : 'Buat Tugas'}
             </button>
           </div>
         </form>
@@ -1008,7 +883,7 @@ export function ProductivityModule({
         title={detailTask?.title ?? ''}
         subtitle={
           detailTask
-            ? `Prioritas: ${PRIORITY_LABELS[detailTask.priority]} · Tercatat: ${detailTask.loggedMinutes} mnt`
+            ? `Prioritas: ${PRIORITY_LABELS[detailTask.priority]}`
             : ''
         }
         onClose={() => setDetailTask(null)}
@@ -1035,8 +910,8 @@ export function ProductivityModule({
                     placeholder="Tambahkan nama berkas lampiran (cth. brief-v2.pdf)"
                     className="flex-1 rounded-xl border border-[#EDE9FE] px-3 py-1.5 text-xs"
                   />
-                  <button type="submit" className="rounded-xl bg-[#EDE9FE] px-3 py-1.5 text-xs font-semibold text-[#3B0764]">
-                    Lampirkan
+                  <button type="submit" disabled={savingAttachment} className="rounded-xl bg-[#EDE9FE] px-3 py-1.5 text-xs font-semibold text-[#3B0764] disabled:opacity-60">
+                    {savingAttachment ? 'Menambahkan...' : 'Lampirkan'}
                   </button>
                 </form>
               )}
@@ -1060,8 +935,8 @@ export function ProductivityModule({
                     placeholder="Tulis komentar..."
                     className="flex-1 rounded-xl border border-[#EDE9FE] px-3 py-1.5 text-xs"
                   />
-                  <button type="submit" className="rounded-xl bg-[#6D28D9] px-3 py-1.5 text-xs font-semibold text-white">
-                    Kirim
+                  <button type="submit" disabled={savingComment} className="rounded-xl bg-[#6D28D9] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+                    {savingComment ? 'Mengirim...' : 'Kirim'}
                   </button>
                 </form>
               )}
@@ -1071,7 +946,14 @@ export function ProductivityModule({
       </ModalDialog>
 
       {/* Project Modal */}
-      <ModalDialog open={projModalOpen} title="Buat Proyek Baru" onClose={() => setProjModalOpen(false)}>
+      <ModalDialog
+        open={projModalOpen}
+        title={editingProject ? 'Ubah Proyek' : 'Buat Proyek Baru'}
+        onClose={() => {
+          setProjModalOpen(false);
+          setEditingProject(null);
+        }}
+      >
         <form onSubmit={handleCreateProject} className="space-y-4">
           <input
             required
@@ -1105,65 +987,8 @@ export function ProductivityModule({
             <button type="button" onClick={() => setProjModalOpen(false)} className="rounded-xl border px-4 py-2 text-sm">
               Batal
             </button>
-            <button type="submit" className="rounded-xl bg-[#6D28D9] px-4 py-2 text-sm font-semibold text-white">
-              Buat Proyek
-            </button>
-          </div>
-        </form>
-      </ModalDialog>
-
-      {/* Goal Modal */}
-      <ModalDialog open={goalModalOpen} title="Buat Target Baru" onClose={() => setGoalModalOpen(false)}>
-        <form onSubmit={handleCreateGoal} className="space-y-4">
-          <input
-            required
-            value={gTitle}
-            onChange={(e) => setGTitle(e.target.value)}
-            placeholder="Judul target"
-            className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <input
-              value={gCategory}
-              onChange={(e) => setGCategory(e.target.value)}
-              placeholder="Kategori"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
-            />
-            <input
-              value={gUnit}
-              onChange={(e) => setGUnit(e.target.value)}
-              placeholder="Satuan (Rp, jam, tugas)"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
-            />
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <input
-              type="number"
-              value={gCurrent}
-              onChange={(e) => setGCurrent(e.target.value)}
-              placeholder="Saat ini"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
-            />
-            <input
-              type="number"
-              value={gTarget}
-              onChange={(e) => setGTarget(e.target.value)}
-              placeholder="Target"
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
-            />
-            <input
-              type="date"
-              value={gDeadline}
-              onChange={(e) => setGDeadline(e.target.value)}
-              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setGoalModalOpen(false)} className="rounded-xl border px-4 py-2 text-sm">
-              Batal
-            </button>
-            <button type="submit" className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white">
-              Simpan Target
+            <button type="submit" disabled={savingProject} className="rounded-xl bg-[#6D28D9] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+              {savingProject ? 'Menyimpan...' : editingProject ? 'Simpan Perubahan' : 'Buat Proyek'}
             </button>
           </div>
         </form>
@@ -1177,6 +1002,15 @@ export function ProductivityModule({
         destructive
         onConfirm={handleDeleteTask}
         onCancel={() => setDeleteTaskTarget(null)}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteProjectTarget)}
+        title="Hapus Proyek"
+        message={`Hapus proyek "${deleteProjectTarget?.name ?? ''}"? Tugas akan tetap ada dan dilepas dari proyek ini.`}
+        confirmLabel="Hapus Proyek"
+        destructive
+        onConfirm={handleDeleteProject}
+        onCancel={() => setDeleteProjectTarget(null)}
       />
     </div>
   );

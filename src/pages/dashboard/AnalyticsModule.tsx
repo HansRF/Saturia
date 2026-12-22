@@ -143,47 +143,90 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
 
   const exportPdf = () => {
     if (!data) return;
-    const printWindow = window.open('', '_blank', 'noopener,noreferrer');
-    if (!printWindow) return;
     const statusRows = [
       ['Akan Dikerjakan', data.taskBreakdown.todo],
       ['Sedang Berjalan', data.taskBreakdown.in_progress],
       ['Dalam Tinjauan', data.taskBreakdown.review],
       ['Selesai', data.taskBreakdown.completed],
     ];
-    printWindow.document.write(`
-      <!doctype html>
-      <html><head><title>Laporan ${escapeXml(workspace.name)}</title>
-      <style>
-        body{font-family:Arial,sans-serif;color:#171329;margin:40px} h1{margin-bottom:4px}
-        .meta{color:#77748A;font-size:12px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0}
-        .card{border:1px solid #ddd;border-radius:12px;padding:16px}.card b{display:block;font-size:20px;margin-top:8px}
-        table{width:100%;border-collapse:collapse;margin-top:16px} th,td{border:1px solid #ddd;padding:10px;text-align:left}
-        th{background:#ede9fe}.insight{background:#faf9ff;border-left:4px solid #6d28d9;padding:10px;margin:8px 0}
-        @media print{body{margin:16px}.cards{break-inside:avoid}}
-      </style></head><body>
-      <h1>Laporan Workspace ${escapeXml(workspace.name)}</h1>
-      <p class="meta">Periode: ${escapeXml(data.periodLabel ?? data.range)} | Dihasilkan: ${escapeXml(new Date(data.generatedAt ?? Date.now()).toLocaleString('id-ID'))}</p>
-      <div class="cards">
-        <div class="card">Pemasukan<b>${escapeXml(formatIDR(data.financeSummary.income))}</b></div>
-        <div class="card">Pengeluaran<b>${escapeXml(formatIDR(data.financeSummary.expense))}</b></div>
-        <div class="card">Arus Kas Bersih<b>${escapeXml(formatIDR(data.financeSummary.net))}</b></div>
-      </div>
-      <h2>Ringkasan Produktivitas</h2>
-      <table><thead><tr><th>Status Tugas</th><th>Jumlah</th></tr></thead><tbody>
-      ${statusRows.map((row) => `<tr><td>${escapeXml(row[0])}</td><td>${escapeXml(row[1])}</td></tr>`).join('')}
-      </tbody></table>
-      <h2>Wawasan</h2>
-      ${data.smartInsights.map((insight) => `<div class="insight"><strong>${escapeXml(insight.title)}</strong><br/>${escapeXml(insight.detail)}</div>`).join('')}
-      ${data.inventoryMovements.length > 0 ? `
-      <h2>Log Aktivitas Inventaris</h2>
-      <table><thead><tr><th>Waktu</th><th>Produk</th><th>Jenis</th><th>Perubahan</th><th>Stok Sesudah</th></tr></thead><tbody>
-      ${data.inventoryMovements.map((movement) => `<tr><td>${escapeXml(new Date(movement.createdAt).toLocaleString('id-ID'))}</td><td>${escapeXml(movement.productName)}</td><td>${escapeXml(movement.type === 'stock_in' ? 'Stok Masuk' : movement.type === 'stock_out' ? 'Stok Keluar' : 'Penyesuaian')}</td><td>${escapeXml(movement.quantityDelta)}</td><td>${escapeXml(movement.newStock)}</td></tr>`).join('')}
-      </tbody></table>` : ''}
-      </body></html>`);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
+    const reportHtml = `<!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>Laporan ${escapeXml(workspace.name)}</title>
+          <style>
+            @page{size:A4;margin:14mm}
+            *{box-sizing:border-box}
+            body{font-family:Arial,sans-serif;color:#171329;margin:0;font-size:12px}
+            .header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #6d28d9;padding-bottom:14px;margin-bottom:18px}
+            h1{font-size:22px;margin:0 0 5px}.meta{color:#77748A;font-size:11px}
+            .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+            .card{border:1px solid #e4e1ec;border-radius:10px;padding:12px}.card b{display:block;font-size:17px;margin-top:7px}
+            h2{font-size:14px;margin:20px 0 8px}
+            table{width:100%;border-collapse:collapse;margin-top:8px}
+            th,td{border:1px solid #ddd;padding:8px;text-align:left;vertical-align:top}
+            th{background:#ede9fe;color:#3b0764;font-size:11px}
+            td{font-size:11px}
+            .insight{border:1px solid #ede9fe;background:#faf9ff;border-left:4px solid #6d28d9;border-radius:8px;padding:9px;margin:7px 0}
+            .footer{position:fixed;bottom:-8mm;left:0;right:0;text-align:right;color:#77748A;font-size:9px;border-top:1px solid #ddd;padding-top:6px}
+            @media print{.page-break{break-before:page}.footer{position:fixed}}
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div><h1>Laporan Workspace</h1><strong>${escapeXml(workspace.name)}</strong></div>
+            <div class="meta" style="text-align:right">SATURIA<br/>${escapeXml(new Date(data.generatedAt ?? Date.now()).toLocaleString('id-ID'))}</div>
+          </div>
+          <p class="meta">Periode laporan: ${escapeXml(data.periodLabel ?? data.range)}</p>
+          <div class="cards">
+            <div class="card">Pemasukan<b>${escapeXml(formatIDR(data.financeSummary.income))}</b></div>
+            <div class="card">Pengeluaran<b>${escapeXml(formatIDR(data.financeSummary.expense))}</b></div>
+            <div class="card">Arus Kas Bersih<b>${escapeXml(formatIDR(data.financeSummary.net))}</b></div>
+          </div>
+          <h2>Ringkasan Produktivitas</h2>
+          <table>
+            <thead><tr><th>Status Tugas</th><th>Jumlah</th></tr></thead>
+            <tbody>${statusRows.map((row) => `<tr><td>${escapeXml(row[0])}</td><td>${escapeXml(row[1])}</td></tr>`).join('')}</tbody>
+          </table>
+          <h2>Wawasan</h2>
+          ${data.smartInsights.map((insight) => `<div class="insight"><strong>${escapeXml(insight.title)}</strong><br/>${escapeXml(insight.detail)}</div>`).join('')}
+          ${data.inventoryMovements.length > 0 ? `
+            <div class="page-break">
+              <h2>Log Aktivitas Inventaris</h2>
+              <table>
+                <thead><tr><th>Waktu</th><th>Produk</th><th>Jenis</th><th>Perubahan</th><th>Stok Sesudah</th></tr></thead>
+                <tbody>${data.inventoryMovements.map((movement) => `<tr><td>${escapeXml(new Date(movement.createdAt).toLocaleString('id-ID'))}</td><td>${escapeXml(movement.productName)}</td><td>${escapeXml(movement.type === 'stock_in' ? 'Stok Masuk' : movement.type === 'stock_out' ? 'Stok Keluar' : 'Penyesuaian')}</td><td>${escapeXml(movement.quantityDelta)}</td><td>${escapeXml(movement.newStock)}</td></tr>`).join('')}</tbody>
+              </table>
+            </div>` : ''}
+          <div class="footer">Dibuat oleh SATURIA | Dokumen laporan workspace</div>
+        </body>
+      </html>`;
+
+    const printFrame = document.createElement('iframe');
+    printFrame.title = `Laporan ${workspace.name}`;
+    printFrame.style.position = 'fixed';
+    printFrame.style.right = '0';
+    printFrame.style.bottom = '0';
+    printFrame.style.width = '0';
+    printFrame.style.height = '0';
+    printFrame.style.border = '0';
+    printFrame.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(printFrame);
+
+    const frameDocument = printFrame.contentWindow?.document;
+    if (!frameDocument || !printFrame.contentWindow) {
+      printFrame.remove();
+      return;
+    }
+    frameDocument.open();
+    frameDocument.write(reportHtml);
+    frameDocument.close();
+
+    window.setTimeout(() => {
+      printFrame.contentWindow?.focus();
+      printFrame.contentWindow?.print();
+      window.setTimeout(() => printFrame.remove(), 1500);
+    }, 300);
   };
 
   return (
@@ -256,7 +299,7 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
 
       {!data && error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-[#DC2626]">{error}</div>
-      ) : loading && !data ? (
+      ) : !data ? (
         <div className="h-64 rounded-2xl border border-[#EDE9FE] bg-white animate-pulse" />
       ) : (
         <>
