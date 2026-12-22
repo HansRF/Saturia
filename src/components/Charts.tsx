@@ -107,19 +107,36 @@ export function CashFlowLineChart({
 
   const polyline = points.map((p) => `${p.x},${p.y}`).join(' ');
   const area = `${points[0].x},${height - padY} ${polyline} ${points[points.length - 1].x},${height - padY}`;
+  const yZero = height - padY - ((0 - minVal) / span) * (height - padY * 2);
 
   return (
     <div className="space-y-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full overflow-visible">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full overflow-visible" role="img" aria-label="Grafik garis arus kas bersih bulanan">
         <defs>
           <linearGradient id="saturiaCashArea" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.24" />
             <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.01" />
           </linearGradient>
         </defs>
-        <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} stroke="#EDE9FE" strokeWidth="1" />
+        {[0, 1, 2, 3].map((line) => {
+          const y = padY + ((height - padY * 2) / 3) * line;
+          return <line key={line} x1={padX} y1={y} x2={width - padX} y2={y} stroke="#EDE9FE" strokeWidth="1" />;
+        })}
+        <line x1={padX} y1={yZero} x2={width - padX} y2={yZero} stroke="#A78BFA" strokeWidth="1" strokeDasharray="5 5" />
         <polygon points={area} fill="url(#saturiaCashArea)" />
-        <polyline fill="none" stroke="#6D28D9" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={polyline} />
+        {points.length === 1 ? (
+          <line
+            x1={padX}
+            y1={points[0].y}
+            x2={width - padX}
+            y2={points[0].y}
+            stroke="#6D28D9"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        ) : (
+          <polyline fill="none" stroke="#6D28D9" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={polyline} />
+        )}
         {points.map((p) => (
           <g key={p.label}>
             <circle cx={p.x} cy={p.y} r="4.5" fill="#F97316" stroke="#FFFFFF" strokeWidth="2" />
