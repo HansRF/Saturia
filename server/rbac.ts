@@ -27,20 +27,7 @@ const ROLE_PERMISSIONS: Record<WorkspaceRole, Permission[]> = {
   admin: ALL_PERMISSIONS.filter(
     (p) => p !== 'workspace:manage' && p !== 'finance:read' && p !== 'finance:write',
   ),
-  manager: [
-    'tasks:read',
-    'tasks:write',
-    'projects:read',
-    'projects:write',
-    'products:read',
-    'products:write',
-    'orders:read',
-    'orders:write',
-    'inventory:read',
-    'inventory:write',
-    'marketplace:write',
-    'analytics:read',
-  ],
+  manager: ALL_PERMISSIONS.filter((p) => p !== 'workspace:manage'),
   staff: [
     'tasks:read',
     'tasks:write',

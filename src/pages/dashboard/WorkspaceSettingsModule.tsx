@@ -36,7 +36,7 @@ export function WorkspaceSettingsModule({
   const [error, setError] = useState<string | null>(null);
 
   const canManageMembers =
-    workspace.role === 'owner' &&
+    (workspace.role === 'owner' || workspace.role === 'manager') &&
     workspace.permissions.includes('members:manage');
   const canReadAudit = workspace.permissions.includes('audit:read');
   const memberLimit = getTierMeta(workspace.ownerPlan ?? 'free').maxMembersPerWorkspace;
