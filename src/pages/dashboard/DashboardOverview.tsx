@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -18,6 +18,7 @@ import { BarComparisonChart } from '../../components/Charts.tsx';
 import { formatIDR } from '../../lib/currency.ts';
 import { getTierMeta } from '../../lib/tiers.ts';
 import { AnimatedNumber } from '../../components/MotionPrimitives.tsx';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 interface DashboardPayload {
   workspace: WorkspaceSummary;
@@ -62,46 +63,23 @@ export function DashboardOverview({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
+  const loadDashboard = useCallback(async () => {
     setError(null);
-    apiFetch<DashboardPayload>(`/api/workspaces/${workspace.id}/dashboard`)
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Gagal memuat dasbor.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    try {
+      const res = await apiFetch<DashboardPayload>(`/api/workspaces/${workspace.id}/dashboard`);
+      setData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat dasbor.');
+    } finally {
+      setLoading(false);
+    }
   }, [workspace.id]);
 
   useEffect(() => {
-    let active = true;
-    const refreshDashboard = async () => {
-      if (document.visibilityState !== 'visible') return;
-      try {
-        const res = await apiFetch<DashboardPayload>(`/api/workspaces/${workspace.id}/dashboard`);
-        if (active) setData(res);
-      } catch {
-        // Keep the last successful dashboard snapshot if a background refresh fails.
-      }
-    };
-    const intervalId = window.setInterval(refreshDashboard, 10000);
-    window.addEventListener('focus', refreshDashboard);
-    document.addEventListener('visibilitychange', refreshDashboard);
-    return () => {
-      active = false;
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', refreshDashboard);
-      document.removeEventListener('visibilitychange', refreshDashboard);
-    };
-  }, [workspace.id]);
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  useRealtimeRefresh(loadDashboard, workspace.id, 3000);
 
   if (loading) {
     return (

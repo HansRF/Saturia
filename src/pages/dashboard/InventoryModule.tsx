@@ -39,7 +39,6 @@ export function InventoryModule({
   const canWrite = workspace.permissions.includes('inventory:write');
 
   const loadInventory = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<InventoryPayload>(`/api/workspaces/${workspace.id}/inventory`);

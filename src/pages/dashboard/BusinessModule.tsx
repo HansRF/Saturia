@@ -82,7 +82,6 @@ export function BusinessModule({
   const canManageBiz = workspace.permissions.includes('business:manage');
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const [pRes, oRes, cRes, sRes, bpRes] = await Promise.all([

@@ -121,7 +121,6 @@ export function ProductivityModule({
   const canWriteProjects = workspace.permissions.includes('projects:write');
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const [tRes, pRes, gRes, teRes, mRes] = await Promise.all([
