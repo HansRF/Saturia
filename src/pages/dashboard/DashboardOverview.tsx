@@ -85,7 +85,7 @@ export function DashboardOverview({
     return (
       <div className="space-y-6">
         <div className="h-24 rounded-2xl border border-[#EDE9FE] bg-white animate-pulse" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-28 rounded-2xl border border-[#EDE9FE] bg-white animate-pulse" />
           ))}
@@ -239,7 +239,7 @@ export function DashboardOverview({
       </section>
 
       {/* KPI Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         {kpis.map((k) => {
           const Icon = k.icon;
           const isOrange = k.accent === 'orange';

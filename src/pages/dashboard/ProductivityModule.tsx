@@ -339,8 +339,8 @@ export function ProductivityModule({
   const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#171329]">Workspace Produktivitas</h1>
           <p className="text-sm text-[#77748A]">
@@ -373,7 +373,7 @@ export function ProductivityModule({
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#EDE9FE] bg-white p-1.5 w-fit">
+      <div className="flex w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-[#EDE9FE] bg-white p-1.5 sm:w-fit">
         {(
           [
             { id: 'kanban', label: 'Papan Kanban', icon: FolderKanban },

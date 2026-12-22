@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   BarChart3,
   Bell,
@@ -12,12 +12,14 @@ import {
   Layers,
   LogOut,
   Menu,
+  Moon,
   Package,
   Plus,
   Search,
   Settings,
   Shield,
   Store,
+  Sun,
   User,
   Users,
   Wallet,
@@ -109,6 +111,16 @@ export function AppShell({
   const [wsDropdownOpen, setWsDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = window.localStorage.getItem('saturia-theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem('saturia-theme', theme);
+  }, [theme]);
 
   // Create Workspace Modal
   const [createWsOpen, setCreateWsOpen] = useState(false);
@@ -161,6 +173,13 @@ export function AppShell({
   ];
 
   const visibleNav = navItems.filter((n) => n.visible);
+  const mobileNav = visibleNav
+    .filter((item) => ['overview', 'productivity', 'business', 'inventory', 'finance', 'analytics', 'settings', 'admin'].includes(item.id))
+    .sort((a, b) => {
+      const order: AppSection[] = ['overview', 'productivity', 'finance', 'analytics', 'settings', 'inventory', 'business', 'admin'];
+      return order.indexOf(a.id) - order.indexOf(b.id);
+    })
+    .slice(0, 5);
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,7 +268,7 @@ export function AppShell({
     <div className="min-h-screen bg-[#FAF9FF] text-[#171329] flex">
       {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col border-r border-[#EDE9FE] bg-white transition-all duration-200 shrink-0 ${
+        className={`hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col border-r border-[#EDE9FE] bg-white transition-all duration-200 shrink-0 ${
           collapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
@@ -349,7 +368,7 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#EDE9FE] bg-white/95 px-4 sm:px-6 backdrop-blur-xs">
+        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 border-b border-[#EDE9FE] bg-white/95 px-4 sm:px-6 backdrop-blur-xl">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -450,6 +469,16 @@ export function AppShell({
                 className="w-48 lg:w-64 rounded-xl border border-[#EDE9FE] bg-[#FAF9FF] pl-9 pr-3 py-1.5 text-sm focus:border-[#6D28D9] focus:outline-none"
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#EDE9FE] bg-white text-[#171329] hover:border-[#6D28D9]"
+              aria-label={theme === 'light' ? 'Aktifkan mode gelap' : 'Aktifkan mode terang'}
+              title={theme === 'light' ? 'Mode gelap' : 'Mode terang'}
+            >
+              {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4 text-[#F5C542]" />}
+            </button>
 
             {/* Notifications Popover */}
             <div className="relative">
@@ -609,7 +638,7 @@ export function AppShell({
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto pb-20 lg:pb-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 xl:p-8 max-w-[1440px] w-full mx-auto pb-28 lg:pb-8">
           {user.demoMode && (
             <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
               Mode Demo Aktif semua perubahan bersifat sementara dan tidak akan disimpan ke database.
@@ -617,6 +646,33 @@ export function AppShell({
           )}
           {children}
         </main>
+
+        <nav
+          className="fixed inset-x-3 bottom-3 z-40 grid h-[72px] rounded-[22px] border border-white/70 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_12px_40px_rgba(59,7,100,0.18)] backdrop-blur-xl lg:hidden"
+          style={{ gridTemplateColumns: `repeat(${mobileNav.length}, minmax(0, 1fr))` }}
+          aria-label="Navigasi utama mobile"
+        >
+          {mobileNav.map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectSection(item.id)}
+                  className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-[10px] font-bold transition ${
+                    active ? 'text-[#6D28D9]' : 'text-[#77748A]'
+                  }`}
+                >
+                  {active && (
+                    <span className="absolute top-1 h-1 w-5 rounded-full bg-[#F5C542]" aria-hidden="true" />
+                  )}
+                  <Icon className={`h-5 w-5 ${active ? 'fill-[#EDE9FE]' : ''}`} />
+                  <span className="w-full truncate px-1">{item.label.replace('Pengaturan', 'Atur').replace('Tim & ', '')}</span>
+                </button>
+              );
+            })}
+        </nav>
       </div>
 
       {/* Create New Workspace Modal */}
