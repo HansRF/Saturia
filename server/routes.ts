@@ -2425,6 +2425,12 @@ export function registerApiRoutes(app: Express) {
     const orders = db.orders.filter((o) => o.workspaceId === wid && inWindow(o.createdAt));
     const products = db.products.filter((p) => p.workspaceId === wid);
     const projects = db.projects.filter((p) => p.workspaceId === wid);
+    const inventoryMovements = db.stockMovements.filter(
+      (movement) =>
+        movement.workspaceId === wid &&
+        Number.isFinite(new Date(movement.createdAt).getTime()) &&
+        inWindow(movement.createdAt),
+    );
 
     const productSales = new Map<string, { name: string; units: number; revenue: number }>();
     for (const o of orders) {
@@ -2503,6 +2509,18 @@ export function registerApiRoutes(app: Express) {
         net: incomeTotal - expenseTotal,
       },
       topProducts: Array.from(productSales.values()).sort((a, b) => b.revenue - a.revenue).slice(0, 6),
+      inventoryMovements: inventoryMovements
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map((movement) => ({
+          id: movement.id,
+          productName: movement.productName,
+          type: movement.type,
+          quantityDelta: movement.quantityDelta,
+          previousStock: movement.previousStock,
+          newStock: movement.newStock,
+          reason: movement.reason,
+          createdAt: movement.createdAt,
+        })),
       projectProgress: projects.map((p) => ({ id: p.id, name: p.name, progress: p.progress, status: p.status })),
       smartInsights,
     });

@@ -16,6 +16,16 @@ interface AnalyticsPayload {
   taskBreakdown: { todo: number; in_progress: number; review: number; completed: number };
   financeSummary: { income: number; expense: number; net: number };
   topProducts: { name: string; units: number; revenue: number }[];
+  inventoryMovements: {
+    id: string;
+    productName: string;
+    type: 'stock_in' | 'stock_out' | 'adjustment';
+    quantityDelta: number;
+    previousStock: number;
+    newStock: number;
+    reason: string;
+    createdAt: string;
+  }[];
   projectProgress: { id: string; name: string; progress: number; status: string }[];
   smartInsights: { title: string; detail: string; kind: 'positive' | 'attention' | 'neutral' }[];
 }
@@ -66,8 +76,8 @@ export function AnalyticsModule({
     try {
       const res = await apiFetch<AnalyticsPayload>(`/api/workspaces/${workspace.id}/analytics?${params.toString()}`);
       setData(res);
+      setError(null);
     } catch (err) {
-      setData(null);
       setError(err instanceof Error ? err.message : 'Tidak dapat memuat analitik untuk rentang waktu ini.');
     } finally {
       setLoading(false);
@@ -100,6 +110,15 @@ export function AnalyticsModule({
       [],
       ['Proyek', 'Progres (%)', 'Status'],
       ...data.projectProgress.map((project) => [project.name, project.progress, project.status]),
+      [],
+      ['Log Aktivitas Inventaris', 'Jenis', 'Perubahan', 'Stok Sesudah', 'Waktu'],
+      ...data.inventoryMovements.map((movement) => [
+        movement.productName,
+        movement.type === 'stock_in' ? 'Stok Masuk' : movement.type === 'stock_out' ? 'Stok Keluar' : 'Penyesuaian',
+        movement.quantityDelta,
+        movement.newStock,
+        new Date(movement.createdAt).toLocaleString('id-ID'),
+      ]),
       [],
       ['Wawasan', 'Keterangan'],
       ...data.smartInsights.map((insight) => [insight.title, insight.detail]),
@@ -156,6 +175,11 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
       </tbody></table>
       <h2>Wawasan</h2>
       ${data.smartInsights.map((insight) => `<div class="insight"><strong>${escapeXml(insight.title)}</strong><br/>${escapeXml(insight.detail)}</div>`).join('')}
+      ${data.inventoryMovements.length > 0 ? `
+      <h2>Log Aktivitas Inventaris</h2>
+      <table><thead><tr><th>Waktu</th><th>Produk</th><th>Jenis</th><th>Perubahan</th><th>Stok Sesudah</th></tr></thead><tbody>
+      ${data.inventoryMovements.map((movement) => `<tr><td>${escapeXml(new Date(movement.createdAt).toLocaleString('id-ID'))}</td><td>${escapeXml(movement.productName)}</td><td>${escapeXml(movement.type === 'stock_in' ? 'Stok Masuk' : movement.type === 'stock_out' ? 'Stok Keluar' : 'Penyesuaian')}</td><td>${escapeXml(movement.quantityDelta)}</td><td>${escapeXml(movement.newStock)}</td></tr>`).join('')}
+      </tbody></table>` : ''}
       </body></html>`);
     printWindow.document.close();
     printWindow.focus();
@@ -230,9 +254,9 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
         </div>
       </div>
 
-      {error ? (
+      {!data && error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-[#DC2626]">{error}</div>
-      ) : loading || !data ? (
+      ) : loading && !data ? (
         <div className="h-64 rounded-2xl border border-[#EDE9FE] bg-white animate-pulse" />
       ) : (
         <>
@@ -345,29 +369,43 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
             </div>
           </div>
 
-          {/* Unit Item Allocation Performance */}
+          {/* Inventory Activity Log */}
           {workspace.type === 'business' && (
             <div className="rounded-2xl border border-[#EDE9FE] bg-white p-6">
-              <h2 className="font-display text-base font-bold text-[#171329] mb-4">Distribusi & Alokasi Item Terbanyak</h2>
-              {data.topProducts.length === 0 ? (
-                <p className="text-sm text-[#77748A]">Belum ada alokasi permintaan item aktif pada rentang tanggal ini.</p>
+              <h2 className="font-display text-base font-bold text-[#171329] mb-4">Log Aktivitas Inventaris</h2>
+              {data.inventoryMovements.length === 0 ? (
+                <p className="text-sm text-[#77748A]">Belum ada pergerakan stok pada rentang tanggal ini.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-[#EDE9FE] text-xs text-[#77748A]">
                       <tr>
-                        <th className="py-2">Item Katalog</th>
-                        <th className="py-2 text-right">Unit Dialokasikan</th>
-                        <th className="py-2 text-right">Nilai Operasional</th>
+                        <th className="py-2">Waktu</th>
+                        <th className="py-2">Produk</th>
+                        <th className="py-2">Jenis</th>
+                        <th className="py-2 text-right">Perubahan</th>
+                        <th className="py-2 text-right">Stok Sesudah</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {data.topProducts.map((p) => (
-                        <tr key={p.name}>
-                          <td className="py-2.5 font-medium text-[#171329]">{p.name}</td>
-                          <td className="py-2.5 text-right font-mono tabular-nums">{p.units}</td>
+                      {data.inventoryMovements.map((movement) => (
+                        <tr key={movement.id}>
+                          <td className="py-2.5 text-xs text-[#77748A]">
+                            {new Date(movement.createdAt).toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 font-medium text-[#171329]">{movement.productName}</td>
+                          <td className="py-2.5 text-xs">
+                            {movement.type === 'stock_in'
+                              ? 'Stok Masuk'
+                              : movement.type === 'stock_out'
+                                ? 'Stok Keluar'
+                                : 'Penyesuaian'}
+                          </td>
+                          <td className={`py-2.5 text-right font-mono font-bold tabular-nums ${movement.quantityDelta >= 0 ? 'text-[#16A34A]' : 'text-[#F97316]'}`}>
+                            {movement.quantityDelta >= 0 ? '+' : ''}{movement.quantityDelta}
+                          </td>
                           <td className="py-2.5 text-right font-mono font-bold text-[#6D28D9] tabular-nums">
-                            {formatIDR(p.revenue)}
+                            {movement.newStock}
                           </td>
                         </tr>
                       ))}

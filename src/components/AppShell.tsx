@@ -157,18 +157,21 @@ export function AppShell({
   );
   const workspaceLimitReached =
     currentTier.maxWorkspaces !== null && ownedWorkspaces.length >= currentTier.maxWorkspaces;
-  const canCreateWorkspace = !workspaceLimitReached && availableWorkspaceTypes.length > 0;
+  const canCreateWorkspace =
+    activeWorkspace.role === 'owner' &&
+    !workspaceLimitReached &&
+    availableWorkspaceTypes.length > 0;
 
   const type = activeWorkspace.type;
 
   const navItems: { id: AppSection; label: string; icon: typeof Home; visible: boolean }[] = [
     { id: 'overview', label: 'Dasbor', icon: Home, visible: true },
-    { id: 'productivity', label: 'Produktivitas', icon: Layers, visible: true },
-    { id: 'business', label: 'Operasional', icon: Briefcase, visible: type === 'business' || type === 'organization' },
-    { id: 'inventory', label: 'Inventaris', icon: Package, visible: type === 'business' },
-    { id: 'finance', label: 'Keuangan', icon: Wallet, visible: true },
-    { id: 'analytics', label: 'Laporan', icon: BarChart3, visible: true },
-    { id: 'settings', label: 'Tim & Pengaturan', icon: Settings, visible: currentTier.teamManagement },
+    { id: 'productivity', label: 'Produktivitas', icon: Layers, visible: activeWorkspace.permissions.includes('tasks:read') },
+    { id: 'business', label: 'Operasional', icon: Briefcase, visible: (type === 'business' || type === 'organization') && activeWorkspace.permissions.includes('orders:read') },
+    { id: 'inventory', label: 'Inventaris', icon: Package, visible: type === 'business' && activeWorkspace.permissions.includes('inventory:read') },
+    { id: 'finance', label: 'Keuangan', icon: Wallet, visible: activeWorkspace.permissions.includes('finance:read') },
+    { id: 'analytics', label: 'Laporan', icon: BarChart3, visible: activeWorkspace.permissions.includes('analytics:read') },
+    { id: 'settings', label: 'Tim & Pengaturan', icon: Settings, visible: currentTier.teamManagement && activeWorkspace.permissions.includes('members:manage') },
     { id: 'admin', label: 'Admin Platform', icon: Shield, visible: user.platformRole === 'super_admin' },
   ];
 
@@ -447,7 +450,9 @@ export function AppShell({
                         </button>
                       ) : (
                         <p className="px-3 py-2 text-xs text-[#77748A]">
-                          Batas workspace paket {currentTier.tierLabel} sudah tercapai.
+                          {activeWorkspace.role === 'owner'
+                            ? `Batas workspace paket ${currentTier.tierLabel} sudah tercapai.`
+                            : 'Pembuatan workspace hanya tersedia untuk pemilik workspace.'}
                         </p>
                       )}
                     </div>
