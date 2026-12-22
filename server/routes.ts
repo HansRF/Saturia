@@ -1198,6 +1198,7 @@ export function registerApiRoutes(app: Express) {
     const db = await readStore();
     const ws = req.workspace!;
     const wid = ws.id;
+    const permissions = getPermissionsForRole(ws.type, req.membership!.role);
 
     const tasks = db.tasks.filter((t) => t.workspaceId === wid);
     const projects = db.projects.filter((p) => p.workspaceId === wid);
@@ -1240,7 +1241,7 @@ export function registerApiRoutes(app: Express) {
         `${lowStockProducts.length} produk di bawah ambang stok minimum (${lowStockProducts.map((p) => p.name).slice(0, 2).join(', ')}).`,
       );
     }
-    if (txns.length > 0) {
+    if (permissions.includes('finance:read') && txns.length > 0) {
       const net = totalIncome - totalExpenses;
       insights.push(
         net >= 0
@@ -1280,16 +1281,18 @@ export function registerApiRoutes(app: Express) {
         totalStock: products.reduce((s, p) => s + p.stock, 0),
         lowStockCount: lowStockProducts.length,
         totalCustomers: customers.length,
-        totalIncome,
-        totalExpenses,
-        netCashFlow: totalIncome - totalExpenses,
+        totalIncome: permissions.includes('finance:read') ? totalIncome : 0,
+        totalExpenses: permissions.includes('finance:read') ? totalExpenses : 0,
+        netCashFlow: permissions.includes('finance:read') ? totalIncome - totalExpenses : 0,
         memberCount: members.length,
         departmentCount: departments.length,
         eventsCount: events.length,
         discussionsCount: posts.length,
         openInquiries: inquiries.filter((i) => i.status === 'new').length,
       },
-      cashFlowSeries: Array.from(monthBuckets.values()).sort((a, b) => a.month.localeCompare(b.month)),
+      cashFlowSeries: permissions.includes('finance:read')
+        ? Array.from(monthBuckets.values()).sort((a, b) => a.month.localeCompare(b.month))
+        : [],
       upcomingDeadlines,
       recentActivities,
       notifications: userNotifications,

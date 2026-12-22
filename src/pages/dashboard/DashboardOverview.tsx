@@ -63,19 +63,27 @@ export function DashboardOverview({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const dashboardLoadVersion = useRef(0);
+  const dashboardRetryRef = useRef(0);
 
   const loadDashboard = useCallback(async () => {
     const version = ++dashboardLoadVersion.current;
-    setError(null);
     try {
       const res = await apiFetch<DashboardPayload>(`/api/workspaces/${workspace.id}/dashboard`);
       if (version === dashboardLoadVersion.current) {
         setData(res);
         setError(null);
+        dashboardRetryRef.current = 0;
       }
     } catch (err) {
       if (version === dashboardLoadVersion.current) {
-        setError((current) => current ?? (err instanceof Error ? err.message : 'Gagal memuat dasbor.'));
+        dashboardRetryRef.current += 1;
+        if (dashboardRetryRef.current < 5) {
+          window.setTimeout(() => {
+            if (dashboardLoadVersion.current === version) void loadDashboard();
+          }, 600);
+          return;
+        }
+        setError(null);
       }
     } finally {
       setLoading(false);
@@ -103,8 +111,13 @@ export function DashboardOverview({
 
   if (!data) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-[#DC2626]">
-        {error || 'Tidak dapat memuat ringkasan workspace.'}
+      <div className="space-y-4" aria-busy="true" aria-label="Menyiapkan ringkasan workspace">
+        <div className="h-24 rounded-2xl border border-[#EDE9FE] bg-white animate-pulse" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((item) => (
+            <div key={item} className="h-28 rounded-2xl border border-[#EDE9FE] bg-white animate-pulse" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -145,10 +158,21 @@ export function DashboardOverview({
         ]
       : type === 'business'
         ? [
-            { label: 'Total Pemasukan Unit', value: m.totalIncome, prefix: 'Rp ', icon: Wallet, accent: 'purple' },
-            { label: 'Total Pengeluaran Unit', value: m.totalExpenses, prefix: 'Rp ', icon: Wallet, accent: 'orange' },
-            { label: 'Permintaan Kerja', value: m.totalOrders, prefix: '', icon: ShoppingCart, accent: 'purple' },
-            { label: 'Peringatan Stok Menipis', value: m.lowStockCount, prefix: '', icon: Package, accent: 'orange' },
+            ...(workspace.permissions.includes('finance:read')
+              ? [
+                  { label: 'Total Pemasukan Unit', value: m.totalIncome, prefix: 'Rp ', icon: Wallet, accent: 'purple' },
+                  { label: 'Total Pengeluaran Unit', value: m.totalExpenses, prefix: 'Rp ', icon: Wallet, accent: 'orange' },
+                ]
+              : []),
+            ...(workspace.permissions.includes('orders:read')
+              ? [{ label: 'Permintaan Kerja', value: m.totalOrders, prefix: '', icon: ShoppingCart, accent: 'purple' }]
+              : []),
+            ...(workspace.permissions.includes('inventory:read')
+              ? [{ label: 'Peringatan Stok Menipis', value: m.lowStockCount, prefix: '', icon: Package, accent: 'orange' }]
+              : []),
+            ...(workspace.permissions.includes('tasks:read')
+              ? [{ label: 'Tugas Aktif', value: m.totalActiveTasks, prefix: '', icon: CheckCircle2, accent: 'purple' }]
+              : []),
           ]
         : type === 'organization'
           ? [
