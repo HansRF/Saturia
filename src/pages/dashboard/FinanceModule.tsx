@@ -399,7 +399,7 @@ export function FinanceModule({
       </div>
 
       {/* Interactive Financial Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="space-y-6">
         <div className="rounded-2xl border border-[#EDE9FE] bg-white p-6">
           <h2 className="font-display text-sm font-bold text-[#171329] mb-3">Pemasukan vs. Pengeluaran</h2>
           <BarComparisonChart
