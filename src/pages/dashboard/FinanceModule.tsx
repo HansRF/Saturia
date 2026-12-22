@@ -14,6 +14,7 @@ import type { Budget, FinancialTransaction, ReceivablePayable, WorkspaceSummary 
 import { BarComparisonChart, CashFlowLineChart, HorizontalBreakdownChart } from '../../components/Charts.tsx';
 import { AnimatedNumber, ConfirmDialog, ModalDialog } from '../../components/MotionPrimitives.tsx';
 import { formatIDR } from '../../lib/currency.ts';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 interface FinancePayload {
   summary: {
@@ -92,6 +93,8 @@ export function FinanceModule({
   useEffect(() => {
     loadFinance();
   }, [loadFinance]);
+
+  useRealtimeRefresh(loadFinance, workspace.id);
 
   useEffect(() => {
     let cancelled = false;

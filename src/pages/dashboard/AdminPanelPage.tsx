@@ -3,6 +3,7 @@ import { Shield, Users } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import type { AuditLogItem, AuthUser, Community, MarketplaceListing } from '../../types/saturia.ts';
 import { AnimatedNumber } from '../../components/MotionPrimitives.tsx';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 interface AdminOverview {
   totalUsers: number;
@@ -58,6 +59,8 @@ export function AdminPanelPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useRealtimeRefresh(loadAll);
 
   const handleUpdateUser = async (uid: string, patch: { status?: 'active' | 'suspended' }) => {
     await apiFetch(`/api/admin/users/${uid}`, {

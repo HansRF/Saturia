@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowDownUp, Package, Plus } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import type { Product, StockMovement, Supplier, WorkspaceSummary } from '../../types/saturia.ts';
 import { AnimatedNumber, ModalDialog } from '../../components/MotionPrimitives.tsx';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 interface InventoryPayload {
   summary: {
@@ -53,6 +54,8 @@ export function InventoryModule({
   useEffect(() => {
     loadInventory();
   }, [loadInventory]);
+
+  useRealtimeRefresh(loadInventory, workspace.id);
 
   const handleMovement = async (e: React.FormEvent) => {
     e.preventDefault();

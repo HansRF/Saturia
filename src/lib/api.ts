@@ -1,7 +1,13 @@
-let memoryBearerToken: string | null = null;
+const AUTH_TOKEN_KEY = 'saturia-auth-token';
+let memoryBearerToken: string | null =
+  typeof window !== 'undefined' ? window.localStorage.getItem(AUTH_TOKEN_KEY) : null;
 
 export function setAuthToken(token: string | null) {
   memoryBearerToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else window.localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
 }
 
 export function getAuthToken(): string | null {
@@ -48,6 +54,16 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
         ? (data as { error: string }).error
         : `Permintaan gagal (${res.status})`;
     throw new ApiError(errMsg, res.status);
+  }
+
+  if (init.method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(init.method.toUpperCase())) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('saturia:data-change', {
+          detail: { changedAt: Date.now() },
+        }),
+      );
+    }
   }
 
   return data as T;

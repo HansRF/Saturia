@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Lightbulb, Sparkles } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import type { AuthUser, UserProfile, WorkspaceSummary } from '../../types/saturia.ts';
 import { BarComparisonChart, HorizontalBreakdownChart } from '../../components/Charts.tsx';
 import { formatIDR } from '../../lib/currency.ts';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 interface AnalyticsPayload {
   range: string;
@@ -29,8 +30,7 @@ export function AnalyticsModule({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
+  const loadAnalytics = useCallback(async () => {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams({ range });
@@ -38,23 +38,22 @@ export function AnalyticsModule({
       params.set('from', fromDate);
       if (toDate) params.set('to', toDate);
     }
-    apiFetch<AnalyticsPayload>(`/api/workspaces/${workspace.id}/analytics?${params.toString()}`)
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        if (active) {
-          setData(null);
-          setError(err instanceof Error ? err.message : 'Tidak dapat memuat analitik untuk rentang waktu ini.');
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    try {
+      const res = await apiFetch<AnalyticsPayload>(`/api/workspaces/${workspace.id}/analytics?${params.toString()}`);
+      setData(res);
+    } catch (err) {
+      setData(null);
+      setError(err instanceof Error ? err.message : 'Tidak dapat memuat analitik untuk rentang waktu ini.');
+    } finally {
+      setLoading(false);
+    }
   }, [workspace.id, range, fromDate, toDate, userPlan]);
+
+  useEffect(() => {
+    void loadAnalytics();
+  }, [loadAnalytics]);
+
+  useRealtimeRefresh(loadAnalytics, workspace.id);
 
   return (
     <div className="space-y-6">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import { getTierMeta } from '../../lib/tiers.ts';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 import type { AuditLogItem, WorkspaceMemberItem, WorkspaceRole, WorkspaceSummary } from '../../types/saturia.ts';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -79,6 +80,8 @@ export function WorkspaceSettingsModule({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useRealtimeRefresh(loadData, workspace.id);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();

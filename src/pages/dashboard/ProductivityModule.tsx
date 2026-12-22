@@ -26,6 +26,7 @@ import type {
   WorkspaceSummary,
 } from '../../types/saturia.ts';
 import { ConfirmDialog, ModalDialog } from '../../components/MotionPrimitives.tsx';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 type ProdTab = 'kanban' | 'tasks' | 'projects' | 'calendar' | 'goals' | 'time';
 
@@ -145,6 +146,8 @@ export function ProductivityModule({
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useRealtimeRefresh(loadAll, workspace.id);
 
   useEffect(() => {
     if (!timerRunning) return;

@@ -3,6 +3,7 @@ import { Check, Handshake, Plus, Search, ShieldCheck, Store, X } from 'lucide-re
 import { apiFetch } from '../../lib/api.ts';
 import type { AuthUser, MarketplaceInquiry, MarketplaceListing, WorkspaceSummary } from '../../types/saturia.ts';
 import { ModalDialog } from '../../components/MotionPrimitives.tsx';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 export function MarketplaceModule({
   user,
@@ -59,6 +60,8 @@ export function MarketplaceModule({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useRealtimeRefresh(loadData, workspace.id);
 
   const handleSendInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
