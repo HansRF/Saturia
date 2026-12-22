@@ -998,7 +998,7 @@ export function registerApiRoutes(app: Express) {
       invitations,
       memberLimit: tier.maxMembersPerWorkspace,
       ownerPlan: workspaceOwner?.plan ?? 'free',
-      allowedRoles: getAllowedRolesForWorkspace(req.workspace!.type),
+      allowedRoles: getAllowedRolesForWorkspace(req.workspace!.type).filter((role) => role !== 'owner'),
       roleMatrix: ROLE_MATRIX_SUMMARY,
     });
   });
@@ -1012,7 +1012,15 @@ export function registerApiRoutes(app: Express) {
       const { email, role, department } = req.body ?? {};
       const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
       const wid = req.workspace!.id;
+      if (req.membership?.role !== 'owner') {
+        res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengundang atau mengubah anggota.' });
+        return;
+      }
       const allowed = getAllowedRolesForWorkspace(req.workspace!.type);
+      if (role === 'owner') {
+        res.status(400).json({ error: 'Pemilik workspace tidak dapat ditambahkan sebagai anggota baru.' });
+        return;
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         res.status(400).json({ error: 'Email yang valid wajib diisi.' });
         return;
@@ -1122,7 +1130,15 @@ export function registerApiRoutes(app: Express) {
       const { role, department } = req.body ?? {};
       const wid = req.workspace!.id;
       const targetUid = String(req.params.uid);
+      if (req.membership?.role !== 'owner') {
+        res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengubah role anggota.' });
+        return;
+      }
       const allowed = getAllowedRolesForWorkspace(req.workspace!.type);
+      if (role === 'owner') {
+        res.status(400).json({ error: 'Tidak dapat menetapkan atau menambah pemilik workspace baru.' });
+        return;
+      }
       if (role && !allowed.includes(role)) {
         res.status(400).json({ error: 'Peran tidak diizinkan dalam workspace ini.' });
         return;
@@ -1172,6 +1188,10 @@ export function registerApiRoutes(app: Express) {
     async (req: AuthedRequest, res) => {
       const wid = req.workspace!.id;
       const targetUid = String(req.params.uid);
+      if (req.membership?.role !== 'owner') {
+        res.status(403).json({ error: 'Hanya pemilik workspace yang dapat menghapus anggota.' });
+        return;
+      }
       const out = await mutateStore((db) => {
         const target = db.workspaceMembers.find((m) => m.workspaceId === wid && m.userId === targetUid);
         if (!target) return { notFound: true as const };
@@ -1384,7 +1404,7 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/tasks', requireAuth, requireWorkspaceMember, requirePermission('tasks:write'), async (req: AuthedRequest, res) => {
-    const { title, description, status, priority, projectId, assigneeId, dueDate, estimatedMinutes, attachments } =
+    const { title, description, status, priority, projectId, assigneeId, dueDate, attachments } =
       req.body ?? {};
     if (typeof title !== 'string' || !title.trim()) {
       res.status(400).json({ error: 'Judul tugas wajib diisi.' });
@@ -1401,7 +1421,7 @@ export function registerApiRoutes(app: Express) {
         priority: (['low', 'medium', 'high', 'urgent'].includes(priority) ? priority : 'medium') as TaskPriority,
         assigneeId: typeof assigneeId === 'string' && assigneeId ? assigneeId : req.authUser!.id,
         dueDate: typeof dueDate === 'string' ? dueDate : '',
-        estimatedMinutes: safePositiveNumber(estimatedMinutes, 60),
+        estimatedMinutes: 0,
         loggedMinutes: 0,
         attachments: Array.isArray(attachments) ? attachments : [],
         comments: [],
@@ -1409,6 +1429,16 @@ export function registerApiRoutes(app: Express) {
         createdAt: new Date().toISOString(),
       };
       db.tasks.unshift(t);
+      if (t.projectId) {
+        const projectTasks = db.tasks.filter((item) => item.workspaceId === req.workspace!.id && item.projectId === t.projectId);
+        const completed = projectTasks.filter((item) => item.status === 'completed').length;
+        const project = db.projects.find((item) => item.id === t.projectId && item.workspaceId === req.workspace!.id);
+        if (project) {
+          project.progress = projectTasks.length > 0 ? Math.round((completed / projectTasks.length) * 100) : 0;
+          if (project.progress >= 100) project.status = 'completed';
+          else if (project.status === 'completed') project.status = 'active';
+        }
+      }
       addAudit(db, req.workspace!.id, req.authUser!.id, req.authUser!.email, 'TASK_CREATED', 'task', t.id, `Membuat tugas "${t.title}".`);
       return t;
     });
@@ -1421,7 +1451,8 @@ export function registerApiRoutes(app: Express) {
     const updated = await mutateStore((db) => {
       const t = db.tasks.find((item) => item.id === tid && item.workspaceId === wid);
       if (!t) return null;
-      const { title, description, status, priority, projectId, assigneeId, dueDate, estimatedMinutes, attachments } =
+      const previousProjectId = t.projectId;
+      const { title, description, status, priority, projectId, assigneeId, dueDate, attachments } =
         req.body ?? {};
       if (typeof title === 'string' && title.trim()) t.title = title.trim();
       if (typeof description === 'string') t.description = description.trim();
@@ -1430,13 +1461,12 @@ export function registerApiRoutes(app: Express) {
       if (projectId !== undefined) t.projectId = projectId || null;
       if (assigneeId !== undefined) t.assigneeId = assigneeId || null;
       if (typeof dueDate === 'string') t.dueDate = dueDate;
-      if (estimatedMinutes !== undefined) t.estimatedMinutes = safePositiveNumber(estimatedMinutes, t.estimatedMinutes);
       if (Array.isArray(attachments)) t.attachments = attachments;
-      if (t.projectId) {
-        const projectTasks = db.tasks.filter((item) => item.workspaceId === wid && item.projectId === t.projectId);
+      for (const projectIdToSync of new Set([previousProjectId, t.projectId].filter((id): id is string => Boolean(id)))) {
+        const projectTasks = db.tasks.filter((item) => item.workspaceId === wid && item.projectId === projectIdToSync);
         const completed = projectTasks.filter((item) => item.status === 'completed').length;
         const progress = projectTasks.length > 0 ? Math.round((completed / projectTasks.length) * 100) : 0;
-        const project = db.projects.find((item) => item.id === t.projectId && item.workspaceId === wid);
+        const project = db.projects.find((item) => item.id === projectIdToSync && item.workspaceId === wid);
         if (project) {
           project.progress = progress;
           if (progress >= 100) project.status = 'completed';
@@ -1536,8 +1566,11 @@ export function registerApiRoutes(app: Express) {
     const updated = await mutateStore((db) => {
       const g = db.goals.find((item) => item.id === gid && item.workspaceId === wid);
       if (!g) return null;
-      const { currentValue, targetValue, title } = req.body ?? {};
+      const { currentValue, targetValue, title, category, unit, deadline } = req.body ?? {};
       if (typeof title === 'string' && title.trim()) g.title = title.trim();
+      if (typeof category === 'string') g.category = category.trim();
+      if (typeof unit === 'string') g.unit = unit.trim();
+      if (typeof deadline === 'string') g.deadline = deadline;
       if (currentValue !== undefined) g.currentValue = safePositiveNumber(currentValue, g.currentValue);
       if (targetValue !== undefined) g.targetValue = Math.max(1, safePositiveNumber(targetValue, g.targetValue));
       return g;
@@ -1593,6 +1626,44 @@ export function registerApiRoutes(app: Express) {
       return item;
     });
     res.status(201).json({ timeEntry: entry });
+  });
+
+  router.patch('/workspaces/:wid/time-entries/:eid', requireAuth, requireWorkspaceMember, requirePermission('tasks:write'), async (req: AuthedRequest, res) => {
+    const eid = String(req.params.eid);
+    const wid = req.workspace!.id;
+    const updated = await mutateStore((db) => {
+      const entry = db.timeEntries.find((item) => item.id === eid && item.workspaceId === wid);
+      if (!entry) return null;
+      const nextMinutes = Math.max(1, Math.round(safePositiveNumber(req.body?.minutes, entry.minutes)));
+      const previousMinutes = entry.minutes;
+      entry.minutes = nextMinutes;
+      if (typeof req.body?.note === 'string') entry.note = req.body.note.trim();
+      if (entry.taskId) {
+        const task = db.tasks.find((item) => item.id === entry.taskId && item.workspaceId === wid);
+        if (task) task.loggedMinutes = Math.max(0, task.loggedMinutes - previousMinutes + nextMinutes);
+      }
+      return entry;
+    });
+    if (!updated) {
+      res.status(404).json({ error: 'Catatan waktu tidak ditemukan.' });
+      return;
+    }
+    res.json({ timeEntry: updated });
+  });
+
+  router.delete('/workspaces/:wid/time-entries/:eid', requireAuth, requireWorkspaceMember, requirePermission('tasks:write'), async (req: AuthedRequest, res) => {
+    const eid = String(req.params.eid);
+    const wid = req.workspace!.id;
+    await mutateStore((db) => {
+      const entry = db.timeEntries.find((item) => item.id === eid && item.workspaceId === wid);
+      if (!entry) return;
+      db.timeEntries = db.timeEntries.filter((item) => !(item.id === eid && item.workspaceId === wid));
+      if (entry.taskId) {
+        const task = db.tasks.find((item) => item.id === entry.taskId && item.workspaceId === wid);
+        if (task) task.loggedMinutes = Math.max(0, task.loggedMinutes - entry.minutes);
+      }
+    });
+    res.json({ ok: true });
   });
 
   // =========================================================================
@@ -2153,13 +2224,11 @@ export function registerApiRoutes(app: Express) {
       db.receivablesPayables.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, kind: item.kind, amount: item.amount, status: item.status, dueDate: item.dueDate, createdAt: item.createdAt })),
       db.tasks.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, status: item.status, title: item.title, assigneeId: item.assigneeId, dueDate: item.dueDate })),
       db.projects.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, status: item.status, name: item.name, deadline: item.deadline })),
-      db.goals.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, current: item.current, target: item.target, title: item.title })),
-      db.timeEntries.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, minutes: item.minutes, startedAt: item.startedAt, endedAt: item.endedAt })),
       db.products.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, name: item.name, stock: item.stock, price: item.price })),
       db.orders.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, status: item.status, totalAmount: item.totalAmount })),
       db.customers.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, name: item.name, email: item.email })),
       db.suppliers.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, name: item.name, leadTimeDays: item.leadTimeDays })),
-      db.stockMovements.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, type: item.type, quantity: item.quantity, createdAt: item.createdAt })),
+      db.stockMovements.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, type: item.type, quantityDelta: item.quantityDelta, createdAt: item.createdAt })),
       db.workspaceMembers.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, role: item.role, userId: item.userId })),
       db.invitations.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, email: item.email, role: item.role })),
       db.notifications.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, read: item.read })),
@@ -2174,6 +2243,10 @@ export function registerApiRoutes(app: Express) {
   // =========================================================================
 
   router.get('/workspaces/:wid/finance', requireAuth, requireWorkspaceMember, requirePermission('finance:read'), async (req: AuthedRequest, res) => {
+    if (req.membership?.role !== 'owner') {
+      res.status(403).json({ error: 'Halaman keuangan hanya dapat diakses oleh pemilik workspace.' });
+      return;
+    }
     const db = await readStore();
     const wid = req.workspace!.id;
     const transactions = db.transactions.filter((t) => t.workspaceId === wid);
@@ -2229,6 +2302,10 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/transactions', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
+    if (req.membership?.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mencatat transaksi.' });
+      return;
+    }
     const { type, category, amount, description, accountName, date, idempotencyKey } = req.body ?? {};
     const numAmount = Number(amount);
     if (type !== 'income' && type !== 'expense') {
@@ -2287,6 +2364,10 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.delete('/workspaces/:wid/transactions/:tid', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
+    if (req.membership?.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat menghapus transaksi.' });
+      return;
+    }
     const tid = String(req.params.tid);
     const wid = req.workspace!.id;
     await mutateStore((db) => {
@@ -2296,6 +2377,10 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/budgets', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
+    if (req.membership?.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengatur anggaran.' });
+      return;
+    }
     const { category, limitAmount, period } = req.body ?? {};
     const limit = Number(limitAmount);
     if (typeof category !== 'string' || !category.trim() || !Number.isFinite(limit) || limit <= 0) {
@@ -2333,6 +2418,10 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.delete('/workspaces/:wid/budgets/:bid', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
+    if (req.membership?.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat menghapus anggaran.' });
+      return;
+    }
     const bid = String(req.params.bid);
     const wid = req.workspace!.id;
     await mutateStore((db) => {
@@ -2342,6 +2431,10 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/receivables-payables', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
+    if (req.membership?.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mencatat piutang atau utang.' });
+      return;
+    }
     const { kind, counterparty, amount, dueDate, notes } = req.body ?? {};
     const numAmount = Number(amount);
     if ((kind !== 'receivable' && kind !== 'payable') || typeof counterparty !== 'string' || !counterparty.trim() || !Number.isFinite(numAmount) || numAmount <= 0) {
@@ -2367,6 +2460,10 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.patch('/workspaces/:wid/receivables-payables/:rid', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
+    if (req.membership?.role !== 'owner') {
+      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengubah piutang atau utang.' });
+      return;
+    }
     const rid = String(req.params.rid);
     const wid = req.workspace!.id;
     const updated = await mutateStore((db) => {

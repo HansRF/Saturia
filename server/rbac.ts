@@ -24,7 +24,9 @@ const ALL_PERMISSIONS: Permission[] = [
 
 const ROLE_PERMISSIONS: Record<WorkspaceRole, Permission[]> = {
   owner: ALL_PERMISSIONS,
-  admin: ALL_PERMISSIONS.filter((p) => p !== 'workspace:manage'),
+  admin: ALL_PERMISSIONS.filter(
+    (p) => p !== 'workspace:manage' && p !== 'finance:read' && p !== 'finance:write',
+  ),
   manager: [
     'tasks:read',
     'tasks:write',
@@ -36,7 +38,6 @@ const ROLE_PERMISSIONS: Record<WorkspaceRole, Permission[]> = {
     'orders:write',
     'inventory:read',
     'inventory:write',
-    'finance:read',
     'marketplace:write',
     'analytics:read',
   ],
@@ -54,8 +55,6 @@ const ROLE_PERMISSIONS: Record<WorkspaceRole, Permission[]> = {
     'tasks:read',
     'projects:read',
     'orders:read',
-    'finance:read',
-    'finance:write',
     'analytics:read',
     'audit:read',
   ],
@@ -82,10 +81,14 @@ const ROLE_PERMISSIONS: Record<WorkspaceRole, Permission[]> = {
 
 const WORKSPACE_TYPE_ALLOWED_ROLES: Record<WorkspaceType, WorkspaceRole[]> = {
   personal: ['owner', 'admin', 'member', 'viewer'],
-  business: ['owner', 'admin', 'manager', 'staff', 'finance', 'inventory_staff', 'viewer'],
-  organization: ['owner', 'admin', 'manager', 'staff', 'finance', 'viewer'],
+  business: ['owner', 'admin', 'manager', 'staff', 'inventory_staff', 'viewer'],
+  organization: ['owner', 'admin', 'manager', 'staff', 'viewer'],
   community: ['owner', 'community_admin', 'admin', 'member', 'viewer'],
 };
+
+export function getAssignableRolesForWorkspace(type: WorkspaceType): WorkspaceRole[] {
+  return getAllowedRolesForWorkspace(type).filter((role) => role !== 'owner');
+}
 
 export function getAllowedRolesForWorkspace(type: WorkspaceType): WorkspaceRole[] {
   return WORKSPACE_TYPE_ALLOWED_ROLES[type];

@@ -82,8 +82,8 @@ export function useRealtimeRefresh(
       stopped = true;
       window.clearInterval(intervalId);
       window.removeEventListener('saturia:data-change', handleLocalChange);
-      window.removeEventListener('focus', runRefreshWithoutWait);
-      document.removeEventListener('visibilitychange', runRefreshWithoutWait);
+      window.removeEventListener('focus', handleLocalChange);
+      document.removeEventListener('visibilitychange', handleLocalChange);
       channel?.close();
     };
   }, [refresh, workspaceId, intervalMs]);
