@@ -1012,8 +1012,8 @@ export function registerApiRoutes(app: Express) {
       const { email, role, department } = req.body ?? {};
       const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
       const wid = req.workspace!.id;
-      if (req.membership?.role !== 'owner') {
-        res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengundang atau mengubah anggota.' });
+      if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+        res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat mengundang atau mengubah anggota.' });
         return;
       }
       const allowed = getAllowedRolesForWorkspace(req.workspace!.type);
@@ -1130,8 +1130,8 @@ export function registerApiRoutes(app: Express) {
       const { role, department } = req.body ?? {};
       const wid = req.workspace!.id;
       const targetUid = String(req.params.uid);
-      if (req.membership?.role !== 'owner') {
-        res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengubah role anggota.' });
+      if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+        res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat mengubah role anggota.' });
         return;
       }
       const allowed = getAllowedRolesForWorkspace(req.workspace!.type);
@@ -1147,6 +1147,9 @@ export function registerApiRoutes(app: Express) {
       const out = await mutateStore((db) => {
         const member = db.workspaceMembers.find((m) => m.workspaceId === wid && m.userId === targetUid);
         if (!member) return { notFound: true as const };
+        if (req.membership?.role === 'manager' && member.role === 'owner') {
+          return { error: 'Manajer tidak dapat mengubah role pemilik workspace.' as const };
+        }
         if (member.role === 'owner' && role && role !== 'owner') {
           const owners = db.workspaceMembers.filter((m) => m.workspaceId === wid && m.role === 'owner');
           if (owners.length <= 1) {
@@ -1188,13 +1191,16 @@ export function registerApiRoutes(app: Express) {
     async (req: AuthedRequest, res) => {
       const wid = req.workspace!.id;
       const targetUid = String(req.params.uid);
-      if (req.membership?.role !== 'owner') {
-        res.status(403).json({ error: 'Hanya pemilik workspace yang dapat menghapus anggota.' });
+      if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+        res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat menghapus anggota.' });
         return;
       }
       const out = await mutateStore((db) => {
         const target = db.workspaceMembers.find((m) => m.workspaceId === wid && m.userId === targetUid);
         if (!target) return { notFound: true as const };
+        if (req.membership?.role === 'manager' && target.role === 'owner') {
+          return { error: 'Manajer tidak dapat menghapus pemilik workspace.' as const };
+        }
         if (target.role === 'owner') {
           const owners = db.workspaceMembers.filter((m) => m.workspaceId === wid && m.role === 'owner');
           if (owners.length <= 1) return { error: 'Tidak dapat menghapus pemilik tunggal workspace.' as const };
@@ -2243,8 +2249,8 @@ export function registerApiRoutes(app: Express) {
   // =========================================================================
 
   router.get('/workspaces/:wid/finance', requireAuth, requireWorkspaceMember, requirePermission('finance:read'), async (req: AuthedRequest, res) => {
-    if (req.membership?.role !== 'owner') {
-      res.status(403).json({ error: 'Halaman keuangan hanya dapat diakses oleh pemilik workspace.' });
+    if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+      res.status(403).json({ error: 'Halaman keuangan hanya dapat diakses oleh pemilik atau manajer workspace.' });
       return;
     }
     const db = await readStore();
@@ -2302,8 +2308,8 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/transactions', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
-    if (req.membership?.role !== 'owner') {
-      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mencatat transaksi.' });
+    if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+      res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat mencatat transaksi.' });
       return;
     }
     const { type, category, amount, description, accountName, date, idempotencyKey } = req.body ?? {};
@@ -2364,8 +2370,8 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.delete('/workspaces/:wid/transactions/:tid', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
-    if (req.membership?.role !== 'owner') {
-      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat menghapus transaksi.' });
+    if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+      res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat menghapus transaksi.' });
       return;
     }
     const tid = String(req.params.tid);
@@ -2377,8 +2383,8 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/budgets', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
-    if (req.membership?.role !== 'owner') {
-      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengatur anggaran.' });
+    if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+      res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat mengatur anggaran.' });
       return;
     }
     const { category, limitAmount, period } = req.body ?? {};
@@ -2418,8 +2424,8 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.delete('/workspaces/:wid/budgets/:bid', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
-    if (req.membership?.role !== 'owner') {
-      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat menghapus anggaran.' });
+    if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+      res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat menghapus anggaran.' });
       return;
     }
     const bid = String(req.params.bid);
@@ -2431,8 +2437,8 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/receivables-payables', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
-    if (req.membership?.role !== 'owner') {
-      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mencatat piutang atau utang.' });
+    if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+      res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat mencatat piutang atau utang.' });
       return;
     }
     const { kind, counterparty, amount, dueDate, notes } = req.body ?? {};
@@ -2460,8 +2466,8 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.patch('/workspaces/:wid/receivables-payables/:rid', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
-    if (req.membership?.role !== 'owner') {
-      res.status(403).json({ error: 'Hanya pemilik workspace yang dapat mengubah piutang atau utang.' });
+    if (!['owner', 'manager'].includes(req.membership?.role ?? '')) {
+      res.status(403).json({ error: 'Hanya pemilik atau manajer yang dapat mengubah piutang atau utang.' });
       return;
     }
     const rid = String(req.params.rid);

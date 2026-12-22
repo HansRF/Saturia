@@ -169,9 +169,9 @@ export function AppShell({
     { id: 'productivity', label: 'Produktivitas', icon: Layers, visible: activeWorkspace.permissions.includes('tasks:read') },
     { id: 'business', label: 'Operasional', icon: Briefcase, visible: (type === 'business' || type === 'organization') && activeWorkspace.permissions.includes('orders:read') },
     { id: 'inventory', label: 'Inventaris', icon: Package, visible: type === 'business' && activeWorkspace.permissions.includes('inventory:read') },
-    { id: 'finance', label: 'Keuangan', icon: Wallet, visible: activeWorkspace.role === 'owner' },
+    { id: 'finance', label: 'Keuangan', icon: Wallet, visible: activeWorkspace.role === 'owner' || activeWorkspace.role === 'manager' },
     { id: 'analytics', label: 'Laporan', icon: BarChart3, visible: activeWorkspace.permissions.includes('analytics:read') },
-    { id: 'settings', label: 'Tim & Pengaturan', icon: Settings, visible: activeWorkspace.role === 'owner' && currentTier.teamManagement },
+    { id: 'settings', label: 'Tim & Pengaturan', icon: Settings, visible: (activeWorkspace.role === 'owner' || activeWorkspace.role === 'manager') && currentTier.teamManagement },
     { id: 'admin', label: 'Admin Platform', icon: Shield, visible: user.platformRole === 'super_admin' },
   ];
 
