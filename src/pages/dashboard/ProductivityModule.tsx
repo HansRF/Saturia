@@ -116,6 +116,7 @@ export function ProductivityModule({
 
   // Kanban drag state
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+  const [projectFilter, setProjectFilter] = useState('');
 
   const canWriteTasks = workspace.permissions.includes('tasks:write');
   const canWriteProjects = workspace.permissions.includes('projects:write');
@@ -326,6 +327,7 @@ export function ProductivityModule({
   };
 
   const filteredTasks = tasks.filter((t) => {
+    if (projectFilter && t.projectId !== projectFilter) return false;
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
@@ -404,6 +406,33 @@ export function ProductivityModule({
         })}
       </div>
 
+      {projects.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-[#EDE9FE] bg-white p-2">
+          <span className="shrink-0 px-2 text-xs font-semibold text-[#77748A]">Proyek</span>
+          <button
+            type="button"
+            onClick={() => setProjectFilter('')}
+            className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold ${
+              !projectFilter ? 'bg-[#6D28D9] text-white' : 'text-[#77748A] hover:bg-[#FAF9FF]'
+            }`}
+          >
+            Semua
+          </button>
+          {projects.map((project) => (
+            <button
+              key={project.id}
+              type="button"
+              onClick={() => setProjectFilter(project.id)}
+              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                projectFilter === project.id ? 'bg-[#EDE9FE] text-[#3B0764]' : 'text-[#77748A] hover:bg-[#FAF9FF]'
+              }`}
+            >
+              {project.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-[#DC2626]">{error}</div>}
 
       {loading ? (
@@ -452,6 +481,11 @@ export function ProductivityModule({
                             </button>
                           </div>
                           <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#77748A]">
+                            {t.projectId && (
+                              <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.5 font-semibold text-[#3B0764]">
+                                {projects.find((p) => p.id === t.projectId)?.name ?? 'Proyek'}
+                              </span>
+                            )}
                             <span
                               className={`font-semibold ${
                                 t.priority === 'urgent'
@@ -606,6 +640,28 @@ export function ProductivityModule({
                       <span className="font-mono text-sm font-bold text-[#F97316] tabular-nums">{p.progress}%</span>
                     </div>
                     <p className="text-xs text-[#77748A] leading-relaxed">{p.description}</p>
+                    {(() => {
+                      const projectTasks = tasks.filter((task) => task.projectId === p.id);
+                      const completed = projectTasks.filter((task) => task.status === 'completed').length;
+                      return (
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="rounded-xl bg-[#FAF9FF] p-2.5 text-center">
+                            <p className="text-[10px] text-[#77748A]">Tugas</p>
+                            <p className="mt-1 text-sm font-bold text-[#171329]">{projectTasks.length}</p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF9FF] p-2.5 text-center">
+                            <p className="text-[10px] text-[#77748A]">Selesai</p>
+                            <p className="mt-1 text-sm font-bold text-[#16A34A]">{completed}</p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF9FF] p-2.5 text-center">
+                            <p className="text-[10px] text-[#77748A]">Dikerjakan</p>
+                            <p className="mt-1 text-sm font-bold text-[#F97316]">
+                              {projectTasks.filter((task) => task.status === 'in_progress').length}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()}
                     <div className="h-2 w-full rounded-full bg-[#EDE9FE] overflow-hidden">
                       <div className="h-full bg-[#6D28D9] transition-all" style={{ width: `${p.progress}%` }} />
                     </div>

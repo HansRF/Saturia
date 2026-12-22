@@ -1366,6 +1366,9 @@ export function registerApiRoutes(app: Express) {
     const wid = req.workspace!.id;
     await mutateStore((db) => {
       db.projects = db.projects.filter((p) => !(p.id === pid && p.workspaceId === wid));
+      for (const task of db.tasks) {
+        if (task.workspaceId === wid && task.projectId === pid) task.projectId = null;
+      }
     });
     res.json({ ok: true });
   });
@@ -1426,6 +1429,17 @@ export function registerApiRoutes(app: Express) {
       if (typeof dueDate === 'string') t.dueDate = dueDate;
       if (estimatedMinutes !== undefined) t.estimatedMinutes = safePositiveNumber(estimatedMinutes, t.estimatedMinutes);
       if (Array.isArray(attachments)) t.attachments = attachments;
+      if (t.projectId) {
+        const projectTasks = db.tasks.filter((item) => item.workspaceId === wid && item.projectId === t.projectId);
+        const completed = projectTasks.filter((item) => item.status === 'completed').length;
+        const progress = projectTasks.length > 0 ? Math.round((completed / projectTasks.length) * 100) : 0;
+        const project = db.projects.find((item) => item.id === t.projectId && item.workspaceId === wid);
+        if (project) {
+          project.progress = progress;
+          if (progress >= 100) project.status = 'completed';
+          else if (project.status === 'completed') project.status = 'active';
+        }
+      }
       return t;
     });
     if (!updated) {
@@ -1466,7 +1480,19 @@ export function registerApiRoutes(app: Express) {
     const tid = String(req.params.tid);
     const wid = req.workspace!.id;
     await mutateStore((db) => {
+      const task = db.tasks.find((item) => item.id === tid && item.workspaceId === wid);
       db.tasks = db.tasks.filter((t) => !(t.id === tid && t.workspaceId === wid));
+      if (task?.projectId) {
+        const projectTasks = db.tasks.filter((item) => item.workspaceId === wid && item.projectId === task.projectId);
+        const completed = projectTasks.filter((item) => item.status === 'completed').length;
+        const progress = projectTasks.length > 0 ? Math.round((completed / projectTasks.length) * 100) : 0;
+        const project = db.projects.find((item) => item.id === task.projectId && item.workspaceId === wid);
+        if (project) {
+          project.progress = progress;
+          if (progress >= 100) project.status = 'completed';
+          else if (project.status === 'completed') project.status = 'active';
+        }
+      }
     });
     res.json({ ok: true });
   });
@@ -2448,8 +2474,23 @@ export function registerApiRoutes(app: Express) {
       });
     }
 
+    const monthlyFinance = new Map<string, { month: string; income: number; expense: number; net: number }>();
+    for (const transaction of txns) {
+      const month = transaction.date.slice(0, 7);
+      const bucket = monthlyFinance.get(month) ?? { month, income: 0, expense: 0, net: 0 };
+      if (transaction.type === 'income') bucket.income += transaction.amount;
+      else bucket.expense += transaction.amount;
+      bucket.net = bucket.income - bucket.expense;
+      monthlyFinance.set(month, bucket);
+    }
+
     res.json({
       range,
+      generatedAt: new Date().toISOString(),
+      periodLabel: range === '7d' ? '7 hari terakhir' : range === '90d' ? '90 hari terakhir' : range === 'custom' ? 'Periode kustom' : '30 hari terakhir',
+      transactionCount: txns.length,
+      orderCount: orders.length,
+      monthlyFinance: Array.from(monthlyFinance.values()).sort((a, b) => a.month.localeCompare(b.month)),
       taskBreakdown: {
         todo: tasks.filter((t) => t.status === 'todo').length,
         in_progress: tasks.filter((t) => t.status === 'in_progress').length,

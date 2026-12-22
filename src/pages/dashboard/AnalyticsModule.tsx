@@ -1,18 +1,44 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Lightbulb, Sparkles } from 'lucide-react';
+import { CalendarRange, Download, FileSpreadsheet, FileText, Lightbulb, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import type { AuthUser, UserProfile, WorkspaceSummary } from '../../types/saturia.ts';
-import { BarComparisonChart, HorizontalBreakdownChart } from '../../components/Charts.tsx';
+import { BarComparisonChart, CashFlowLineChart, HorizontalBreakdownChart } from '../../components/Charts.tsx';
 import { formatIDR } from '../../lib/currency.ts';
 import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 interface AnalyticsPayload {
   range: string;
+  generatedAt?: string;
+  periodLabel?: string;
+  transactionCount?: number;
+  orderCount?: number;
+  monthlyFinance?: { month: string; income: number; expense: number; net: number }[];
   taskBreakdown: { todo: number; in_progress: number; review: number; completed: number };
   financeSummary: { income: number; expense: number; net: number };
   topProducts: { name: string; units: number; revenue: number }[];
   projectProgress: { id: string; name: string; progress: number; status: string }[];
   smartInsights: { title: string; detail: string; kind: 'positive' | 'attention' | 'neutral' }[];
+}
+
+function escapeXml(value: string | number) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function AnalyticsModule({
@@ -54,6 +80,88 @@ export function AnalyticsModule({
 
   useRealtimeRefresh(loadAnalytics, workspace.id);
 
+  const exportExcel = () => {
+    if (!data) return;
+    const rows = [
+      ['SATURIA Laporan Workspace', workspace.name],
+      ['Periode', data.periodLabel ?? data.range],
+      ['Dihasilkan', data.generatedAt ? new Date(data.generatedAt).toLocaleString('id-ID') : new Date().toLocaleString('id-ID')],
+      [],
+      ['Ringkasan Keuangan', 'Nilai'],
+      ['Pemasukan', data.financeSummary.income],
+      ['Pengeluaran', data.financeSummary.expense],
+      ['Arus Kas Bersih', data.financeSummary.net],
+      [],
+      ['Status Tugas', 'Jumlah'],
+      ['Akan Dikerjakan', data.taskBreakdown.todo],
+      ['Sedang Berjalan', data.taskBreakdown.in_progress],
+      ['Dalam Tinjauan', data.taskBreakdown.review],
+      ['Selesai', data.taskBreakdown.completed],
+      [],
+      ['Proyek', 'Progres (%)', 'Status'],
+      ...data.projectProgress.map((project) => [project.name, project.progress, project.status]),
+      [],
+      ['Wawasan', 'Keterangan'],
+      ...data.smartInsights.map((insight) => [insight.title, insight.detail]),
+    ];
+
+    const worksheet = rows
+      .map((row) =>
+        `<Row>${row.map((cell) => `<Cell><Data ss:Type="${typeof cell === 'number' ? 'Number' : 'String'}">${escapeXml(cell ?? '')}</Data></Cell>`).join('')}</Row>`,
+      )
+      .join('');
+    const xml = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:x="urn:schemas-microsoft-com:office:excel"
+xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Styles><Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#EDE9FE" ss:Pattern="Solid"/></Style></Styles>
+<Worksheet ss:Name="Laporan"><Table>${worksheet}</Table></Worksheet>
+</Workbook>`;
+    downloadTextFile(`laporan-${workspace.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.xls`, xml, 'application/vnd.ms-excel');
+  };
+
+  const exportPdf = () => {
+    if (!data) return;
+    const printWindow = window.open('', '_blank', 'noopener,noreferrer');
+    if (!printWindow) return;
+    const statusRows = [
+      ['Akan Dikerjakan', data.taskBreakdown.todo],
+      ['Sedang Berjalan', data.taskBreakdown.in_progress],
+      ['Dalam Tinjauan', data.taskBreakdown.review],
+      ['Selesai', data.taskBreakdown.completed],
+    ];
+    printWindow.document.write(`
+      <!doctype html>
+      <html><head><title>Laporan ${escapeXml(workspace.name)}</title>
+      <style>
+        body{font-family:Arial,sans-serif;color:#171329;margin:40px} h1{margin-bottom:4px}
+        .meta{color:#77748A;font-size:12px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0}
+        .card{border:1px solid #ddd;border-radius:12px;padding:16px}.card b{display:block;font-size:20px;margin-top:8px}
+        table{width:100%;border-collapse:collapse;margin-top:16px} th,td{border:1px solid #ddd;padding:10px;text-align:left}
+        th{background:#ede9fe}.insight{background:#faf9ff;border-left:4px solid #6d28d9;padding:10px;margin:8px 0}
+        @media print{body{margin:16px}.cards{break-inside:avoid}}
+      </style></head><body>
+      <h1>Laporan Workspace ${escapeXml(workspace.name)}</h1>
+      <p class="meta">Periode: ${escapeXml(data.periodLabel ?? data.range)} | Dihasilkan: ${escapeXml(new Date(data.generatedAt ?? Date.now()).toLocaleString('id-ID'))}</p>
+      <div class="cards">
+        <div class="card">Pemasukan<b>${escapeXml(formatIDR(data.financeSummary.income))}</b></div>
+        <div class="card">Pengeluaran<b>${escapeXml(formatIDR(data.financeSummary.expense))}</b></div>
+        <div class="card">Arus Kas Bersih<b>${escapeXml(formatIDR(data.financeSummary.net))}</b></div>
+      </div>
+      <h2>Ringkasan Produktivitas</h2>
+      <table><thead><tr><th>Status Tugas</th><th>Jumlah</th></tr></thead><tbody>
+      ${statusRows.map((row) => `<tr><td>${escapeXml(row[0])}</td><td>${escapeXml(row[1])}</td></tr>`).join('')}
+      </tbody></table>
+      <h2>Wawasan</h2>
+      ${data.smartInsights.map((insight) => `<div class="insight"><strong>${escapeXml(insight.title)}</strong><br/>${escapeXml(insight.detail)}</div>`).join('')}
+      </body></html>`);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -69,6 +177,26 @@ export function AnalyticsModule({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {data && (
+            <>
+              <button
+                type="button"
+                onClick={exportExcel}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-2 text-xs font-bold text-[#3B0764]"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-[#16A34A]" />
+                Unduh Excel
+              </button>
+              <button
+                type="button"
+                onClick={exportPdf}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#6D28D9] px-3.5 py-2 text-xs font-bold text-white"
+              >
+                <FileText className="h-4 w-4" />
+                Unduh PDF
+              </button>
+            </>
+          )}
           <div className="flex items-center gap-1 rounded-xl border border-[#EDE9FE] bg-white p-1">
             {(['7d', '30d', '90d', 'custom'] as const).map((r) => (
               <button
@@ -108,28 +236,71 @@ export function AnalyticsModule({
         <div className="h-64 rounded-2xl border border-[#EDE9FE] bg-white animate-pulse" />
       ) : (
         <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-[20px] border border-emerald-100 bg-white p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#77748A]">Pemasukan</p>
+                <TrendingUp className="h-4 w-4 text-[#16A34A]" />
+              </div>
+              <p className="mt-3 font-display text-xl font-extrabold text-[#16A34A] sm:text-2xl">{formatIDR(data.financeSummary.income)}</p>
+            </div>
+            <div className="rounded-[20px] border border-orange-100 bg-white p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#77748A]">Pengeluaran</p>
+                <TrendingDown className="h-4 w-4 text-[#F97316]" />
+              </div>
+              <p className="mt-3 font-display text-xl font-extrabold text-[#F97316] sm:text-2xl">{formatIDR(data.financeSummary.expense)}</p>
+            </div>
+            <div className="rounded-[20px] border border-[#DDD6FE] bg-white p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#77748A]">Arus Kas Bersih</p>
+                <CalendarRange className="h-4 w-4 text-[#6D28D9]" />
+              </div>
+              <p className={`mt-3 font-display text-xl font-extrabold sm:text-2xl ${data.financeSummary.net >= 0 ? 'text-[#6D28D9]' : 'text-[#DC2626]'}`}>{formatIDR(data.financeSummary.net)}</p>
+            </div>
+            <div className="rounded-[20px] border border-[#F5C542]/40 bg-white p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#77748A]">Aktivitas</p>
+                <Sparkles className="h-4 w-4 text-[#A16207]" />
+              </div>
+              <p className="mt-3 font-display text-xl font-extrabold text-[#171329] sm:text-2xl">{data.transactionCount ?? 0}</p>
+              <p className="mt-1 text-[11px] text-[#77748A]">transaksi dalam periode ini</p>
+            </div>
+          </div>
+
           <div className="rounded-3xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-display text-lg font-bold text-[#171329]">Pemasukan dan pengeluaran</h2>
-                <p className="text-xs text-[#77748A]">Perbandingan untuk rentang waktu yang dipilih</p>
+                <h2 className="font-display text-lg font-bold text-[#171329]">Performa Keuangan</h2>
+                <p className="text-xs text-[#77748A]">Pemasukan, pengeluaran, dan arus kas untuk periode laporan</p>
               </div>
               <div className="text-right">
                 <p className="text-xs text-[#77748A]">Kas bersih</p>
                 <p className="font-display text-lg font-bold text-[#6D28D9]">{formatIDR(data.financeSummary.net)}</p>
               </div>
             </div>
-            <BarComparisonChart
-              data={[
-                {
-                  label: 'Periode ini',
-                  primary: data.financeSummary.income,
-                  secondary: data.financeSummary.expense,
-                  primaryName: 'Pemasukan',
-                  secondaryName: 'Pengeluaran',
-                },
-              ]}
-            />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <BarComparisonChart
+                data={[
+                  {
+                    label: 'Periode ini',
+                    primary: data.financeSummary.income,
+                    secondary: data.financeSummary.expense,
+                    primaryName: 'Pemasukan',
+                    secondaryName: 'Pengeluaran',
+                  },
+                ]}
+              />
+              <div>
+                <p className="mb-2 text-xs font-bold text-[#77748A]">Arus Kas Bersih Bulanan</p>
+                <CashFlowLineChart
+                  data={(data.monthlyFinance ?? []).map((month) => ({
+                    label: month.month,
+                    value: month.net,
+                  }))}
+                />
+              </div>
+            </div>
           </div>
 
           {/* Smart Insights Cards */}
