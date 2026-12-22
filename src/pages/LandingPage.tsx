@@ -784,7 +784,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
             <div className="max-w-2xl">
               <p className="text-sm font-semibold text-[#6D28D9]">03. Skala Kapabilitas Gratis & Terbuka</p>
               <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#171329]">
-                Tingkatan terstruktur untuk setiap fase pertumbuhan—semuanya 100% gratis.
+                Tingkatan terstruktur untuk setiap fase pertumbuhan semuanya 100% gratis.
               </h2>
               <p className="mt-2 text-sm sm:text-base text-[#77748A]">
                 Fitur dasar tersedia untuk semua. Pilih paket berdasarkan jenis workspace dan jumlah orang yang perlu bekerja bersama.
