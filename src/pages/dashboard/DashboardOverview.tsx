@@ -69,9 +69,14 @@ export function DashboardOverview({
     setError(null);
     try {
       const res = await apiFetch<DashboardPayload>(`/api/workspaces/${workspace.id}/dashboard`);
-      if (version === dashboardLoadVersion.current) setData(res);
+      if (version === dashboardLoadVersion.current) {
+        setData(res);
+        setError(null);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat dasbor.');
+      if (version === dashboardLoadVersion.current) {
+        setError((current) => current ?? (err instanceof Error ? err.message : 'Gagal memuat dasbor.'));
+      }
     } finally {
       setLoading(false);
     }
@@ -96,7 +101,7 @@ export function DashboardOverview({
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-[#DC2626]">
         {error || 'Tidak dapat memuat ringkasan workspace.'}
@@ -176,15 +181,17 @@ export function DashboardOverview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigate('productivity')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#6D28D9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3B0764] whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Tugas Baru</span>
-          </button>
-          {type === 'business' && (
+          {workspace.permissions.includes('tasks:write') && (
+            <button
+              type="button"
+              onClick={() => onNavigate('productivity')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#6D28D9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3B0764] whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tugas Baru</span>
+            </button>
+          )}
+          {type === 'business' && workspace.permissions.includes('orders:write') && (
             <button
               type="button"
               onClick={() => onNavigate('business')}
@@ -194,7 +201,7 @@ export function DashboardOverview({
               <span>Catat Permintaan</span>
             </button>
           )}
-          {type !== 'community' && (
+          {type !== 'community' && workspace.permissions.includes('finance:write') && (
             <button
               type="button"
               onClick={() => onNavigate('finance')}
