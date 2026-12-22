@@ -165,7 +165,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
       {!open && (
         <div
           style={posVar}
-          className="fixed bottom-4 left-[var(--chat-left)] z-50 flex items-end gap-2"
+          className="turia-widget fixed bottom-24 left-auto right-3 z-50 flex items-end gap-2 sm:bottom-4 sm:left-[var(--chat-left)] sm:right-auto"
         >
           <button
             type="button"
@@ -180,7 +180,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
           </button>
 
           {teaser && (
-            <div className="turia-pop relative mb-7 max-w-[210px] rounded-2xl rounded-bl-sm border border-[#DDD6FE] bg-white py-2.5 pl-3.5 pr-8 text-sm font-medium leading-snug text-[#3B0764] shadow-lg">
+            <div className="turia-pop turia-teaser relative mb-7 max-w-[210px] rounded-2xl rounded-bl-sm border border-[#DDD6FE] bg-white py-2.5 pl-3.5 pr-8 text-sm font-medium leading-snug text-[#3B0764] shadow-lg">
               <button type="button" onClick={openChat} className="text-left">
                 Halo! Aku {BOT_NAME} <span aria-hidden>👋</span>
                 <span className="block text-xs font-normal text-[#77748A]">Ada yang bisa dibantu?</span>
@@ -203,7 +203,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
           role="dialog"
           aria-label={`Asisten AI ${BOT_NAME}`}
           style={posVar}
-          className="fixed bottom-0 left-0 right-0 z-50 flex h-[min(85vh,560px)] flex-col overflow-hidden border border-[#E9E5F5] bg-white shadow-2xl shadow-purple-900/20 sm:bottom-5 sm:left-[var(--chat-left)] sm:right-auto sm:w-[390px] sm:rounded-2xl"
+          className="fixed bottom-[88px] left-3 right-3 z-50 flex h-[min(68vh,560px)] flex-col overflow-hidden rounded-[24px] border border-[#E9E5F5] bg-white shadow-2xl shadow-purple-900/20 sm:bottom-5 sm:left-[var(--chat-left)] sm:right-auto sm:h-[min(85vh,560px)] sm:w-[390px]"
         >
           <header className="flex items-center justify-between gap-3 bg-[#6D28D9] px-4 py-3 text-white">
             <div className="flex min-w-0 items-center gap-2.5">

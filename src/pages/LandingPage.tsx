@@ -293,7 +293,7 @@ const ECOSYSTEM_MODULES = [
     id: 'Produktivitas',
     title: 'Workspace Produktivitas',
     icon: Layers,
-    spanClass: 'lg:col-span-7',
+    spanClass: 'lg:col-span-1',
     summary:
       'Tugas, proyek, papan Kanban interaktif, kalender tenggat, target terukur, dan pelacakan waktu dalam satu ruang kerja terisolasi.',
     details: [
@@ -307,7 +307,7 @@ const ECOSYSTEM_MODULES = [
     id: 'Operasional',
     title: 'Operasional & Rantai Pasok',
     icon: Briefcase,
-    spanClass: 'lg:col-span-5',
+    spanClass: 'lg:col-span-1',
     summary:
       'Kelola profil usaha, daftar pelanggan dan pemasok, serta permintaan kerja dalam satu workspace.',
     details: [
@@ -321,7 +321,7 @@ const ECOSYSTEM_MODULES = [
     id: 'Keuangan',
     title: 'Tata Kelola Keuangan',
     icon: Wallet,
-    spanClass: 'lg:col-span-4',
+    spanClass: 'lg:col-span-1',
     summary:
       'Catat pemasukan, pengeluaran, plafon anggaran kategori, arus kas bersih, piutang, dan utang secara akurat.',
     details: [
@@ -335,7 +335,7 @@ const ECOSYSTEM_MODULES = [
     id: 'Inventaris',
     title: 'Inventaris & Akuntabilitas Stok',
     icon: Package,
-    spanClass: 'lg:col-span-4',
+    spanClass: 'lg:col-span-1',
     summary:
       'Buku besar stok real-time dengan stok masuk, keluar, penyesuaian opname, serta peringatan stok menipis otomatis.',
     details: [
@@ -349,7 +349,7 @@ const ECOSYSTEM_MODULES = [
     id: 'Analitik',
     title: 'Laporan & Wawasan',
     icon: BarChart3,
-    spanClass: 'lg:col-span-12',
+    spanClass: 'lg:col-span-1',
     summary:
       'Grafik sederhana untuk melihat tugas, proyek, dan kondisi keuangan berdasarkan catatan workspace.',
     details: [
@@ -740,13 +740,13 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
             </p>
           </RevealBlock>
 
-          <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12">
+          <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 xl:gap-5">
             {ECOSYSTEM_MODULES.map((mod, idx) => {
               const Icon = mod.icon;
               const isOrange = mod.accent === 'orange';
               return (
                 <RevealBlock key={mod.id} delay={idx * 0.04} className={mod.spanClass}>
-                  <TiltCard3D className="h-full rounded-2xl border border-[#EDE9FE] bg-[#FAF9FF]/70 p-6 hover:border-[#8B5CF6] hover:bg-white transition-colors flex flex-col justify-between">
+                  <TiltCard3D className="h-full min-h-[280px] rounded-2xl border border-[#EDE9FE] bg-[#FAF9FF]/70 p-5 hover:border-[#8B5CF6] hover:bg-white transition-colors flex flex-col justify-between xl:p-6">
                     <div>
                       <div className="flex items-start justify-between gap-4">
                         <div
