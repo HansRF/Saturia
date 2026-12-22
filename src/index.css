@@ -228,6 +228,40 @@
   border-color: var(--app-border) !important;
 }
 
+/* Chat widget theme overrides */
+:root[data-theme='dark'] [aria-label="Asisten AI Turia"] {
+  border-color: #35304A !important;
+  background: #111827 !important;
+  color: #F8FAFC !important;
+}
+
+:root[data-theme='dark'] [aria-label="Asisten AI Turia"] [class*="bg-[#FAF9FF]"] {
+  background: #0B1020 !important;
+}
+
+:root[data-theme='dark'] [aria-label="Asisten AI Turia"] [class*="bg-white"] {
+  background: #191F31 !important;
+  color: #F8FAFC !important;
+}
+
+:root[data-theme='dark'] [aria-label="Asisten AI Turia"] [class*="text-[#3B0764]"] {
+  color: #F8FAFC !important;
+}
+
+:root[data-theme='dark'] [aria-label="Asisten AI Turia"] [class*="text-[#77748A]"] {
+  color: #A7B0C0 !important;
+}
+
+:root[data-theme='dark'] [aria-label="Asisten AI Turia"] textarea {
+  background: #191F31 !important;
+  color: #F8FAFC !important;
+  border-color: #4C4568 !important;
+}
+
+:root[data-theme='dark'] [aria-label="Asisten AI Turia"] textarea::placeholder {
+  color: #A7B0C0 !important;
+}
+
 @media (max-width: 639px) {
   .mobile-app-card {
     border-radius: 20px;
