@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  CheckCircle2,
+  CircleDollarSign,
+  Plus,
+  ReceiptText,
+  Trash2,
+  WalletCards,
+} from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import type { Budget, FinancialTransaction, ReceivablePayable, WorkspaceSummary } from '../../types/saturia.ts';
 import { BarComparisonChart, CashFlowLineChart, HorizontalBreakdownChart } from '../../components/Charts.tsx';
-import { AnimatedNumber, ModalDialog } from '../../components/MotionPrimitives.tsx';
+import { AnimatedNumber, ConfirmDialog, ModalDialog } from '../../components/MotionPrimitives.tsx';
 import { formatIDR } from '../../lib/currency.ts';
 
 interface FinancePayload {
@@ -46,6 +55,7 @@ export function FinanceModule({
   const [budOpen, setBudOpen] = useState(false);
   const [bCat, setBCat] = useState('');
   const [bLimit, setBLimit] = useState('1000');
+  const [bPeriod, setBPeriod] = useState(new Date().toISOString().slice(0, 7));
 
   // Receivable / Payable modal
   const [rpOpen, setRpOpen] = useState(false);
@@ -54,11 +64,20 @@ export function FinanceModule({
   const [rpAmount, setRpAmount] = useState('');
   const [rpDue, setRpDue] = useState('');
   const [rpNotes, setRpNotes] = useState('');
+  const [savingTxn, setSavingTxn] = useState(false);
+  const txnSubmitLock = useRef(false);
+  const [savingBudget, setSavingBudget] = useState(false);
+  const budgetSubmitLock = useRef(false);
+  const [savingRp, setSavingRp] = useState(false);
+  const rpSubmitLock = useRef(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [deleteTxnTarget, setDeleteTxnTarget] = useState<FinancialTransaction | null>(null);
+  const [deleteBudgetTarget, setDeleteBudgetTarget] = useState<(Budget & { spent: number }) | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const canWrite = workspace.permissions.includes('finance:write');
 
   const loadFinance = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<FinancePayload>(`/api/workspaces/${workspace.id}/finance`);
@@ -74,62 +93,159 @@ export function FinanceModule({
     loadFinance();
   }, [loadFinance]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const syncFinance = () => {
+      if (!cancelled && document.visibilityState === 'visible') {
+        void loadFinance();
+      }
+    };
+
+    const intervalId = window.setInterval(syncFinance, 10000);
+    window.addEventListener('focus', syncFinance);
+    document.addEventListener('visibilitychange', syncFinance);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', syncFinance);
+      document.removeEventListener('visibilitychange', syncFinance);
+    };
+  }, [loadFinance]);
+
   const handleCreateTxn = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch(`/api/workspaces/${workspace.id}/transactions`, {
-      method: 'POST',
-      body: JSON.stringify({
-        type: tType,
-        category: tCat,
-        amount: Number(tAmount),
-        description: tDesc,
-        accountName: tAccount,
-        date: tDate,
-      }),
-    });
-    setTxnOpen(false);
-    setTAmount('');
-    setTDesc('');
-    loadFinance();
+    if (txnSubmitLock.current) return;
+    txnSubmitLock.current = true;
+    setSavingTxn(true);
+    setSubmitError(null);
+    const idempotencyKey = crypto.randomUUID();
+    try {
+      await apiFetch(`/api/workspaces/${workspace.id}/transactions`, {
+        method: 'POST',
+        body: JSON.stringify({
+          type: tType,
+          category: tCat,
+          amount: Number(tAmount),
+          description: tDesc,
+          accountName: tAccount,
+          date: tDate,
+          idempotencyKey,
+        }),
+      });
+      setTxnOpen(false);
+      setTAmount('');
+      setTDesc('');
+      await loadFinance();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan transaksi.');
+    } finally {
+      txnSubmitLock.current = false;
+      setSavingTxn(false);
+    }
   };
 
   const handleDeleteTxn = async (id: string) => {
-    await apiFetch(`/api/workspaces/${workspace.id}/transactions/${id}`, { method: 'DELETE' });
-    loadFinance();
+    if (deleting) return;
+    setDeleting(true);
+    setSubmitError(null);
+    try {
+      await apiFetch(`/api/workspaces/${workspace.id}/transactions/${id}`, { method: 'DELETE' });
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              transactions: current.transactions.filter((transaction) => transaction.id !== id),
+            }
+          : current,
+      );
+      setDeleteTxnTarget(null);
+      void loadFinance();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal menghapus transaksi.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleCreateBudget = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch(`/api/workspaces/${workspace.id}/budgets`, {
-      method: 'POST',
-      body: JSON.stringify({
-        category: bCat,
-        limitAmount: Number(bLimit),
-        period: new Date().toISOString().slice(0, 7),
-      }),
-    });
-    setBudOpen(false);
-    setBCat('');
-    loadFinance();
+    if (budgetSubmitLock.current) return;
+    budgetSubmitLock.current = true;
+    setSavingBudget(true);
+    setSubmitError(null);
+    try {
+      await apiFetch(`/api/workspaces/${workspace.id}/budgets`, {
+        method: 'POST',
+        body: JSON.stringify({
+          category: bCat,
+          limitAmount: Number(bLimit),
+          period: bPeriod,
+        }),
+      });
+      setBudOpen(false);
+      setBCat('');
+      setBLimit('1000');
+      setBPeriod(new Date().toISOString().slice(0, 7));
+      await loadFinance();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan anggaran.');
+    } finally {
+      budgetSubmitLock.current = false;
+      setSavingBudget(false);
+    }
+  };
+
+  const handleDeleteBudget = async (id: string) => {
+    if (deleting) return;
+    setDeleting(true);
+    setSubmitError(null);
+    try {
+      await apiFetch(`/api/workspaces/${workspace.id}/budgets/${id}`, { method: 'DELETE' });
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              budgets: current.budgets.filter((budget) => budget.id !== id),
+            }
+          : current,
+      );
+      setDeleteBudgetTarget(null);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal menghapus anggaran.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleCreateRp = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch(`/api/workspaces/${workspace.id}/receivables-payables`, {
-      method: 'POST',
-      body: JSON.stringify({
-        kind: rpKind,
-        counterparty: rpParty,
-        amount: Number(rpAmount),
-        dueDate: rpDue,
-        notes: rpNotes,
-      }),
-    });
-    setRpOpen(false);
-    setRpParty('');
-    setRpAmount('');
-    setRpNotes('');
-    loadFinance();
+    if (rpSubmitLock.current) return;
+    rpSubmitLock.current = true;
+    setSavingRp(true);
+    setSubmitError(null);
+    try {
+      await apiFetch(`/api/workspaces/${workspace.id}/receivables-payables`, {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: rpKind,
+          counterparty: rpParty,
+          amount: Number(rpAmount),
+          dueDate: rpDue,
+          notes: rpNotes,
+        }),
+      });
+      setRpOpen(false);
+      setRpParty('');
+      setRpAmount('');
+      setRpNotes('');
+      await loadFinance();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan piutang atau utang.');
+    } finally {
+      rpSubmitLock.current = false;
+      setSavingRp(false);
+    }
   };
 
   const handleSettleRp = async (id: string) => {
@@ -154,62 +270,147 @@ export function FinanceModule({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-[#171329]">Manajemen Keuangan</h1>
-          <p className="text-sm text-[#77748A]">
-            Pemasukan, pengeluaran, anggaran, arus kas, piutang, dan utang nyata yang dihitung dari data workspace.
-          </p>
-        </div>
-
-        {canWrite && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTxnOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2 text-xs font-semibold text-white hover:bg-orange-600"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Catat Transaksi</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBudOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EDE9FE] bg-white px-4 py-2 text-xs font-semibold text-[#3B0764]"
-            >
-              <span>Tambah Anggaran</span>
-            </button>
+    <div className="space-y-5">
+      <div className="relative overflow-hidden rounded-[24px] border border-[#EDE9FE] bg-white p-5 sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 top-0 h-32 w-32 rounded-full bg-[#F5C542]/15 blur-3xl"
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-[#6D28D9]">Ringkasan Keuangan</p>
+            <h1 className="font-display text-2xl font-bold text-[#171329]">Manajemen Keuangan</h1>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#77748A]">
+              Catat uang masuk dan keluar, tetapkan batas pengeluaran, lalu pantau tagihan yang belum lunas dalam satu tempat.
+            </p>
           </div>
-        )}
+
+          {canWrite && (
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitError(null);
+                  setTType('income');
+                  setTCat('Penjualan');
+                  setTxnOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-green-900/10"
+              >
+                <ArrowDownRight className="h-4 w-4" />
+                <span>Tambah Pemasukan</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitError(null);
+                  setTType('expense');
+                  setTCat('');
+                  setTxnOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-orange-900/10"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+                <span>Tambah Pengeluaran</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* KPI Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
-          <p className="text-xs font-semibold text-[#77748A]">Total Pemasukan</p>
-          <p className="mt-2 font-display text-2xl font-extrabold text-[#16A34A]">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <div className="rounded-[20px] border border-emerald-100 bg-white p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-bold text-[#77748A]">Pemasukan</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[#16A34A]">
+              <ArrowDownRight className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-xl font-extrabold text-[#16A34A] sm:text-2xl">
             <AnimatedNumber value={Math.round(data.summary.totalIncome)} prefix="Rp " />
           </p>
+          <p className="mt-1 text-[11px] leading-snug text-[#77748A]">Uang yang sudah diterima</p>
         </div>
-        <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
-          <p className="text-xs font-semibold text-[#77748A]">Total Pengeluaran</p>
-          <p className="mt-2 font-display text-2xl font-extrabold text-[#F97316]">
+        <div className="rounded-[20px] border border-orange-100 bg-white p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-bold text-[#77748A]">Pengeluaran</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#F97316]">
+              <ArrowUpRight className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-xl font-extrabold text-[#F97316] sm:text-2xl">
             <AnimatedNumber value={Math.round(data.summary.totalExpenses)} prefix="Rp " />
           </p>
+          <p className="mt-1 text-[11px] leading-snug text-[#77748A]">Uang yang sudah dibayarkan</p>
         </div>
-        <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
-          <p className="text-xs font-semibold text-[#77748A]">Arus Kas Bersih</p>
-          <p className="mt-2 font-display text-2xl font-extrabold text-[#6D28D9]">
+        <div className="rounded-[20px] border border-[#DDD6FE] bg-white p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-bold text-[#77748A]">Saldo Bersih</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#6D28D9]">
+              <WalletCards className="h-4 w-4" />
+            </span>
+          </div>
+          <p className={`mt-3 font-display text-xl font-extrabold sm:text-2xl ${data.summary.netCashFlow >= 0 ? 'text-[#6D28D9]' : 'text-[#DC2626]'}`}>
             <AnimatedNumber value={Math.round(data.summary.netCashFlow)} prefix="Rp " />
           </p>
+          <p className="mt-1 text-[11px] leading-snug text-[#77748A]">Pemasukan dikurangi pengeluaran</p>
         </div>
-        <div className="rounded-2xl border border-[#EDE9FE] bg-white p-5">
-          <p className="text-xs font-semibold text-[#77748A]">Piutang / Utang Terbuka</p>
-          <p className="mt-2 font-mono text-base font-bold text-[#171329] tabular-nums">
-            +{formatIDR(data.summary.openReceivables)} / -{formatIDR(data.summary.openPayables)}
+        <div className="rounded-[20px] border border-[#F5C542]/35 bg-white p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-bold text-[#77748A]">Piutang dan Utang</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#A16207]">
+              <CircleDollarSign className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 text-lg font-extrabold text-[#171329] tabular-nums sm:text-xl">
+            {formatIDR(data.summary.openReceivables)}
           </p>
+          <p className="mt-1 text-[11px] text-[#77748A]">Akan diterima: {formatIDR(data.summary.openReceivables)}</p>
+          <p className="mt-0.5 text-[11px] text-[#77748A]">Harus dibayar: {formatIDR(data.summary.openPayables)}</p>
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-[24px] border border-[#EDE9FE] bg-white p-4 sm:grid-cols-3 sm:p-5">
+        <button
+          type="button"
+          onClick={() => setTab('transactions')}
+          className="group flex items-start gap-3 rounded-2xl bg-[#FAF9FF] p-4 text-left transition hover:bg-[#F3F0FF]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#6D28D9] shadow-sm">
+            <ReceiptText className="h-5 w-5" />
+          </span>
+          <span>
+            <span className="block text-sm font-bold text-[#171329]">1. Catat transaksi</span>
+            <span className="mt-1 block text-xs leading-relaxed text-[#77748A]">Pemasukan menambah kas. Pengeluaran mengurangi kas dan dapat menghitung anggaran.</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('budgets')}
+          className="group flex items-start gap-3 rounded-2xl bg-[#FAF9FF] p-4 text-left transition hover:bg-[#FFF7E8]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#F97316] shadow-sm">
+            <CircleDollarSign className="h-5 w-5" />
+          </span>
+          <span>
+            <span className="block text-sm font-bold text-[#171329]">2. Tetapkan anggaran</span>
+            <span className="mt-1 block text-xs leading-relaxed text-[#77748A]">Batasi pengeluaran per kategori pada bulan tertentu agar pemakaian mudah dipantau.</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('receivables')}
+          className="group flex items-start gap-3 rounded-2xl bg-[#FAF9FF] p-4 text-left transition hover:bg-[#F3F0FF]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#A16207] shadow-sm">
+            <WalletCards className="h-5 w-5" />
+          </span>
+          <span>
+            <span className="block text-sm font-bold text-[#171329]">3. Lacak tagihan</span>
+            <span className="mt-1 block text-xs leading-relaxed text-[#77748A]">Piutang adalah uang yang akan diterima. Utang adalah uang yang harus dibayar.</span>
+          </span>
+        </button>
       </div>
 
       {/* Interactive Financial Charts */}
@@ -244,7 +445,7 @@ export function FinanceModule({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1.5 rounded-2xl border border-[#EDE9FE] bg-white p-1.5 w-fit">
+      <div className="flex w-full items-center gap-1.5 overflow-x-auto rounded-[18px] border border-[#EDE9FE] bg-white p-1.5 sm:w-fit">
         {(
           [
             { id: 'transactions', label: 'Riwayat Transaksi' },
@@ -294,7 +495,7 @@ export function FinanceModule({
                       </span>
                     </td>
                     <td className="px-4 py-3 font-medium text-[#171329]">{t.category}</td>
-                    <td className="px-4 py-3 text-xs text-[#77748A]">{t.description || '—'}</td>
+                    <td className="px-4 py-3 text-xs text-[#77748A]">{t.description || 'Belum tersedia'}</td>
                     <td className="px-4 py-3 text-xs text-[#77748A]">{t.accountName}</td>
                     <td
                       className={`px-4 py-3 text-right font-mono font-bold tabular-nums ${
@@ -307,7 +508,7 @@ export function FinanceModule({
                       {canWrite && (
                         <button
                           type="button"
-                          onClick={() => handleDeleteTxn(t.id)}
+                          onClick={() => setDeleteTxnTarget(t)}
                           className="text-[#DC2626] hover:opacity-75"
                           aria-label="Hapus transaksi"
                         >
@@ -324,39 +525,92 @@ export function FinanceModule({
       )}
 
       {tab === 'budgets' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {data.budgets.length === 0 ? (
-            <div className="md:col-span-3 rounded-2xl border border-[#EDE9FE] bg-white p-10 text-center text-sm text-[#77748A]">
-              Belum ada anggaran kategori yang diatur.
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[#DDD6FE] bg-[#FAF9FF] p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-sm font-bold text-[#3B0764]">Cara kerja anggaran</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#77748A]">
+                  Anggaran membatasi pengeluaran untuk kategori tertentu pada bulan yang dipilih. Hanya transaksi pengeluaran dengan nama kategori yang sama yang dihitung sebagai realisasi anggaran.
+                </p>
+              </div>
+              {canWrite && (
+                <button
+                  type="button"
+                  onClick={() => setBudOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#6D28D9] px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah Anggaran
+                </button>
+              )}
             </div>
-          ) : (
-            data.budgets.map((b) => {
-              const pct = Math.min(100, Math.round((b.spent / Math.max(1, b.limitAmount)) * 100));
-              const over = b.spent > b.limitAmount;
-              return (
-                <div key={b.id} className="rounded-2xl border border-[#EDE9FE] bg-white p-5 space-y-3">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-xs text-[#77748A] font-mono">{b.period}</p>
-                      <h3 className="font-display text-base font-bold text-[#171329]">{b.category}</h3>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {data.budgets.length === 0 ? (
+              <div className="md:col-span-3 rounded-2xl border border-[#EDE9FE] bg-white p-10 text-center">
+                <p className="text-sm font-semibold text-[#171329]">Belum ada anggaran kategori</p>
+                <p className="mt-1 text-xs text-[#77748A]">
+                  Tambahkan batas bulanan, lalu catat pengeluaran dengan kategori yang sama agar pemakaian anggaran terhitung otomatis.
+                </p>
+              </div>
+            ) : (
+              data.budgets.map((b) => {
+                const pct = Math.min(100, Math.round((b.spent / Math.max(1, b.limitAmount)) * 100));
+                const over = b.spent > b.limitAmount;
+                const remaining = b.limitAmount - b.spent;
+                const monthLabel = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(
+                  new Date(`${b.period}-01T00:00:00`),
+                );
+                return (
+                  <div key={b.id} className="rounded-2xl border border-[#EDE9FE] bg-white p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold capitalize text-[#77748A]">{monthLabel}</p>
+                        <h3 className="mt-1 font-display text-base font-bold text-[#171329]">{b.category}</h3>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`rounded-full px-2 py-1 font-mono text-xs font-bold ${over ? 'bg-red-50 text-[#DC2626]' : 'bg-[#EDE9FE] text-[#6D28D9]'}`}>
+                          {pct}% dipakai
+                        </span>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteBudgetTarget(b)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#DC2626] hover:bg-red-50"
+                            aria-label={`Hapus anggaran ${b.category}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <span className={`font-mono text-xs font-bold ${over ? 'text-[#DC2626]' : 'text-[#6D28D9]'}`}>
-                      {pct}%
-                    </span>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#EDE9FE] bg-[#FAF9FF]">
+                      <div
+                        className={`h-full ${over ? 'bg-[#DC2626]' : pct >= 80 ? 'bg-[#F5C542]' : 'bg-[#6D28D9]'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <p className="text-[#77748A]">Sudah dipakai</p>
+                        <p className="mt-1 font-mono font-bold text-[#171329] tabular-nums">{formatIDR(b.spent)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[#77748A]">{over ? 'Melewati batas' : 'Sisa anggaran'}</p>
+                        <p className={`mt-1 font-mono font-bold tabular-nums ${over ? 'text-[#DC2626]' : 'text-[#16A34A]'}`}>
+                          {formatIDR(Math.abs(remaining))}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="border-t border-slate-100 pt-3 text-xs text-[#77748A]">
+                      Batas bulanan <strong className="text-[#171329]">{formatIDR(b.limitAmount)}</strong>
+                    </p>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-[#FAF9FF] overflow-hidden border border-[#EDE9FE]">
-                    <div
-                      className={`h-full ${over ? 'bg-[#DC2626]' : 'bg-[#6D28D9]'}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <p className="font-mono text-xs text-[#77748A] tabular-nums">
-                    {formatIDR(b.spent)} terpakai dari batas {formatIDR(b.limitAmount)}
-                  </p>
-                </div>
-              );
-            })
-          )}
+                );
+              })
+            )}
+          </div>
         </div>
       )}
 
@@ -425,6 +679,11 @@ export function FinanceModule({
       {/* Record Transaction Modal */}
       <ModalDialog open={txnOpen} title="Catat Transaksi" onClose={() => setTxnOpen(false)}>
         <form onSubmit={handleCreateTxn} className="space-y-4">
+          {submitError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-[#DC2626]">
+              {submitError}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             {(['income', 'expense'] as const).map((t) => (
               <button
@@ -482,8 +741,8 @@ export function FinanceModule({
             <button type="button" onClick={() => setTxnOpen(false)} className="rounded-xl border px-4 py-2 text-sm">
               Batal
             </button>
-            <button type="submit" className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white">
-              Simpan Transaksi
+            <button type="submit" disabled={savingTxn} className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+              {savingTxn ? 'Menyimpan...' : 'Simpan Sekali'}
             </button>
           </div>
         </form>
@@ -492,6 +751,35 @@ export function FinanceModule({
       {/* Budget Modal */}
       <ModalDialog open={budOpen} title="Tambah Anggaran Kategori" onClose={() => setBudOpen(false)}>
         <form onSubmit={handleCreateBudget} className="space-y-4">
+          {submitError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-[#DC2626]">
+              {submitError}
+            </div>
+          )}
+          <div className="rounded-xl border border-[#DDD6FE] bg-[#FAF9FF] p-3 text-xs leading-relaxed text-[#77748A]">
+            Buat satu anggaran untuk satu kategori pengeluaran. Pencocokan memakai nama kategori persis; contoh, gunakan kategori <strong className="text-[#3B0764]">Kemasan & Logistik</strong> pada transaksi pengeluaran agar terhitung dalam anggaran yang sama.
+          </div>
+          {data.expenseCategories.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-semibold text-[#171329]">Kategori yang sudah pernah digunakan</p>
+              <div className="flex flex-wrap gap-2">
+                {data.expenseCategories.map((item) => (
+                  <button
+                    key={item.category}
+                    type="button"
+                    onClick={() => setBCat(item.category)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                      bCat === item.category
+                        ? 'border-[#6D28D9] bg-[#EDE9FE] text-[#3B0764]'
+                        : 'border-[#EDE9FE] text-[#77748A] hover:border-[#8B5CF6]'
+                    }`}
+                  >
+                    {item.category}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <input
             required
             value={bCat}
@@ -508,12 +796,25 @@ export function FinanceModule({
             placeholder="Batas bulanan (Rupiah)"
             className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm font-mono"
           />
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#171329]" htmlFor="budget-period">
+              Bulan anggaran
+            </label>
+            <input
+              id="budget-period"
+              type="month"
+              required
+              value={bPeriod}
+              onChange={(e) => setBPeriod(e.target.value)}
+              className="w-full rounded-xl border border-[#EDE9FE] px-3.5 py-2 text-sm"
+            />
+          </div>
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => setBudOpen(false)} className="rounded-xl border px-4 py-2 text-sm">
               Batal
             </button>
-            <button type="submit" className="rounded-xl bg-[#6D28D9] px-4 py-2 text-sm font-semibold text-white">
-              Buat Anggaran
+            <button type="submit" disabled={savingBudget} className="rounded-xl bg-[#6D28D9] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+              {savingBudget ? 'Menyimpan...' : 'Buat Anggaran'}
             </button>
           </div>
         </form>
@@ -522,6 +823,11 @@ export function FinanceModule({
       {/* Receivable / Payable Modal */}
       <ModalDialog open={rpOpen} title="Tambah Piutang atau Utang" onClose={() => setRpOpen(false)}>
         <form onSubmit={handleCreateRp} className="space-y-4">
+          {submitError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-[#DC2626]">
+              {submitError}
+            </div>
+          )}
           <select
             value={rpKind}
             onChange={(e) => setRpKind(e.target.value as 'receivable' | 'payable')}
@@ -564,12 +870,48 @@ export function FinanceModule({
             <button type="button" onClick={() => setRpOpen(false)} className="rounded-xl border px-4 py-2 text-sm">
               Batal
             </button>
-            <button type="submit" className="rounded-xl bg-[#6D28D9] px-4 py-2 text-sm font-semibold text-white">
-              Simpan Entri
+            <button type="submit" disabled={savingRp} className="rounded-xl bg-[#6D28D9] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+              {savingRp ? 'Menyimpan...' : 'Simpan Sekali'}
             </button>
           </div>
         </form>
       </ModalDialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTxnTarget)}
+        title="Hapus transaksi?"
+        message={
+          deleteTxnTarget
+            ? `${deleteTxnTarget.type === 'income' ? 'Pemasukan' : 'Pengeluaran'} sebesar ${formatIDR(deleteTxnTarget.amount)} akan dihapus permanen dan ringkasan keuangan akan diperbarui.`
+            : ''
+        }
+        confirmLabel={deleting ? 'Menghapus...' : 'Hapus Transaksi'}
+        destructive
+        onCancel={() => {
+          if (!deleting) setDeleteTxnTarget(null);
+        }}
+        onConfirm={() => {
+          if (deleteTxnTarget) void handleDeleteTxn(deleteTxnTarget.id);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteBudgetTarget)}
+        title="Hapus anggaran?"
+        message={
+          deleteBudgetTarget
+            ? `Anggaran kategori ${deleteBudgetTarget.category} untuk periode ${deleteBudgetTarget.period} akan dihapus. Transaksi yang sudah dicatat tidak akan dihapus.`
+            : ''
+        }
+        confirmLabel={deleting ? 'Menghapus...' : 'Hapus Anggaran'}
+        destructive
+        onCancel={() => {
+          if (!deleting) setDeleteBudgetTarget(null);
+        }}
+        onConfirm={() => {
+          if (deleteBudgetTarget) void handleDeleteBudget(deleteBudgetTarget.id);
+        }}
+      />
     </div>
   );
 }

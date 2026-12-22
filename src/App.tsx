@@ -65,10 +65,21 @@ export default function App() {
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<AppSection>('overview');
+  const ACTIVE_WORKSPACE_KEY = 'saturia-active-workspace';
+  const ACTIVE_SECTION_KEY = 'saturia-active-section';
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    window.localStorage.setItem(ACTIVE_SECTION_KEY, activeSection);
+  }, [activeSection]);
+  useEffect(() => {
+    if (activeWorkspaceId) {
+      window.localStorage.setItem(ACTIVE_WORKSPACE_KEY, activeWorkspaceId);
+    }
+  }, [activeWorkspaceId]);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -89,7 +100,7 @@ export default function App() {
       setUnreadCount(me.unreadNotifications);
 
       setActiveWorkspaceId((prevId) => {
-        const targetId = preferredWorkspaceId ?? prevId;
+        const targetId = preferredWorkspaceId ?? prevId ?? window.localStorage.getItem(ACTIVE_WORKSPACE_KEY);
         if (targetId && me.workspaces.some((w) => w.id === targetId)) {
           return targetId;
         }
@@ -114,8 +125,17 @@ export default function App() {
         setUnreadCount(me.unreadNotifications);
 
         if (me.workspaces.length > 0) {
-          setActiveWorkspaceId(me.workspaces[0].id);
-          setActiveSection(getDefaultSectionForWorkspace(me.workspaces[0], me.user));
+          const savedWorkspaceId = window.localStorage.getItem(ACTIVE_WORKSPACE_KEY);
+          const workspace =
+            me.workspaces.find((item) => item.id === savedWorkspaceId) ??
+            me.workspaces[0];
+          setActiveWorkspaceId(workspace.id);
+          const savedSection = window.localStorage.getItem(ACTIVE_SECTION_KEY) as AppSection | null;
+          setActiveSection(
+            savedSection && isSectionVisibleForWorkspace(savedSection, workspace, me.user)
+              ? savedSection
+              : getDefaultSectionForWorkspace(workspace, me.user),
+          );
           setView('app');
         } else if (!me.user.onboardingCompleted && me.user.platformRole !== 'super_admin') {
           setView('onboarding');
@@ -135,6 +155,31 @@ export default function App() {
       active = false;
     };
   }, [loadNotifications]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let cancelled = false;
+    const syncSession = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        await refreshContext(activeWorkspaceId ?? undefined);
+      } catch {
+        if (!cancelled) return;
+      }
+    };
+
+    const intervalId = window.setInterval(syncSession, 30000);
+    window.addEventListener('focus', syncSession);
+    document.addEventListener('visibilitychange', syncSession);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', syncSession);
+      document.removeEventListener('visibilitychange', syncSession);
+    };
+  }, [user, activeWorkspaceId, refreshContext]);
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0] ?? null;
 
@@ -192,6 +237,7 @@ export default function App() {
 
   const handleSelectWorkspace = (ws: WorkspaceSummary) => {
     setActiveWorkspaceId(ws.id);
+    window.localStorage.setItem(ACTIVE_WORKSPACE_KEY, ws.id);
     setSearchQuery('');
     if (!isSectionVisibleForWorkspace(activeSection, ws, user!)) {
       setActiveSection('overview');

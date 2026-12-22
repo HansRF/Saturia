@@ -2138,7 +2138,12 @@ export function registerApiRoutes(app: Express) {
 
     const enrichedBudgets = budgets.map((b) => {
       const spent = transactions
-        .filter((t) => t.type === 'expense' && t.category === b.category && t.date.startsWith(b.period))
+        .filter(
+          (t) =>
+            t.type === 'expense' &&
+            t.category.trim().toLocaleLowerCase('id-ID') === b.category.trim().toLocaleLowerCase('id-ID') &&
+            t.date.startsWith(b.period),
+        )
         .reduce((s, t) => s + t.amount, 0);
       return { ...b, spent };
     });
@@ -2170,7 +2175,7 @@ export function registerApiRoutes(app: Express) {
   });
 
   router.post('/workspaces/:wid/transactions', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
-    const { type, category, amount, description, accountName, date } = req.body ?? {};
+    const { type, category, amount, description, accountName, date, idempotencyKey } = req.body ?? {};
     const numAmount = Number(amount);
     if (type !== 'income' && type !== 'expense') {
       res.status(400).json({ error: 'Jenis transaksi harus pemasukan atau pengeluaran.' });
@@ -2185,7 +2190,28 @@ export function registerApiRoutes(app: Express) {
       return;
     }
 
+    if (typeof idempotencyKey === 'string' && idempotencyKey.trim()) {
+      const db = await readStore();
+      const existing = db.transactions.find(
+        (transaction) =>
+          transaction.workspaceId === req.workspace!.id &&
+          transaction.referenceId === idempotencyKey.trim(),
+      );
+      if (existing) {
+        res.status(201).json({ transaction: existing, duplicateIgnored: true });
+        return;
+      }
+    }
+
     const txn = await mutateStore((db) => {
+      if (typeof idempotencyKey === 'string' && idempotencyKey.trim()) {
+        const existing = db.transactions.find(
+          (transaction) =>
+            transaction.workspaceId === req.workspace!.id &&
+            transaction.referenceId === idempotencyKey.trim(),
+        );
+        if (existing) return existing;
+      }
       const item = {
         id: makeId('txn'),
         workspaceId: req.workspace!.id,
@@ -2195,6 +2221,7 @@ export function registerApiRoutes(app: Express) {
         description: typeof description === 'string' ? description.trim() : '',
         accountName: typeof accountName === 'string' && accountName.trim() ? accountName.trim() : 'Akun Utama',
         date: typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10),
+        referenceId: typeof idempotencyKey === 'string' && idempotencyKey.trim() ? idempotencyKey.trim() : undefined,
         createdBy: req.authUser!.id,
         createdAt: new Date().toISOString(),
       };
@@ -2221,19 +2248,43 @@ export function registerApiRoutes(app: Express) {
       res.status(400).json({ error: 'Kategori dan batas anggaran positif wajib diisi.' });
       return;
     }
+    const normalizedCategory = category.trim().toLocaleLowerCase('id-ID');
+    const budgetPeriod = typeof period === 'string' && /^\d{4}-\d{2}$/.test(period) ? period : new Date().toISOString().slice(0, 7);
+    const db = await readStore();
+    const duplicate = db.budgets.find(
+      (budget) =>
+        budget.workspaceId === req.workspace!.id &&
+        budget.period === budgetPeriod &&
+        budget.category.trim().toLocaleLowerCase('id-ID') === normalizedCategory,
+    );
+    if (duplicate) {
+      res.status(409).json({
+        error: `Anggaran untuk kategori ${duplicate.category} pada periode tersebut sudah ada. Gunakan kartu anggaran yang ada untuk melihat pemakaiannya.`,
+      });
+      return;
+    }
     const budget = await mutateStore((db) => {
       const b = {
         id: makeId('bud'),
         workspaceId: req.workspace!.id,
         category: category.trim(),
         limitAmount: Number(limit.toFixed(2)),
-        period: typeof period === 'string' && /^\d{4}-\d{2}$/.test(period) ? period : new Date().toISOString().slice(0, 7),
+        period: budgetPeriod,
         createdAt: new Date().toISOString(),
       };
       db.budgets.unshift(b);
       return b;
     });
     res.status(201).json({ budget });
+  });
+
+  router.delete('/workspaces/:wid/budgets/:bid', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {
+    const bid = String(req.params.bid);
+    const wid = req.workspace!.id;
+    await mutateStore((db) => {
+      db.budgets = db.budgets.filter((b) => !(b.id === bid && b.workspaceId === wid));
+    });
+    res.json({ ok: true });
   });
 
   router.post('/workspaces/:wid/receivables-payables', requireAuth, requireWorkspaceMember, requirePermission('finance:write'), async (req: AuthedRequest, res) => {

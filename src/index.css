@@ -36,14 +36,14 @@
 }
 
 :root[data-theme='dark'] {
-  --app-bg: #100D19;
-  --app-surface: #191527;
-  --app-surface-soft: #211D31;
-  --app-border: #352F48;
-  --app-text: #F7F5FF;
-  --app-muted: #AAA6BA;
-  --app-purple: #A78BFA;
-  --app-purple-deep: #DDD6FE;
+  --app-bg: #0B1020;
+  --app-surface: #111827;
+  --app-surface-soft: #151F31;
+  --app-border: #263449;
+  --app-text: #F8FAFC;
+  --app-muted: #A7B0C0;
+  --app-purple: #8B5CF6;
+  --app-purple-deep: #C4B5FD;
   --app-yellow: #F5C542;
   --app-orange: #FB923C;
   color-scheme: dark;
@@ -120,6 +120,10 @@
   background-color: var(--app-surface) !important;
 }
 
+:root[data-theme='dark'] [class*="bg-[#3B0764]"] {
+  background-color: #4C1D95 !important;
+}
+
 :root[data-theme='dark'] [class*="border-[#EDE9FE]"],
 :root[data-theme='dark'] [class*="divide-slate-100"] {
   border-color: var(--app-border) !important;
@@ -138,7 +142,7 @@
 }
 
 :root[data-theme='dark'] [class*="bg-[#EDE9FE]"] {
-  background-color: #302A43 !important;
+  background-color: #252D4A !important;
 }
 
 :root[data-theme='dark'] [class*="border-slate-100"],
@@ -157,20 +161,43 @@
 
 @media (min-width: 1024px) {
   aside[class*="lg:sticky"] {
-    box-shadow: 10px 0 40px rgba(59, 7, 100, 0.025);
+    box-shadow: 10px 0 40px rgba(0, 0, 0, 0.12);
   }
 
   header[class*="backdrop-blur-xl"] {
-    box-shadow: 0 8px 30px rgba(59, 7, 100, 0.035);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
   }
 
   main [class*="rounded-2xl"][class*="border"] {
-    box-shadow: 0 10px 35px rgba(59, 7, 100, 0.045);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16);
   }
 
   main [class*="lg:grid-cols-12"] {
     align-items: stretch;
   }
+}
+
+:root[data-theme='dark'] main {
+  background:
+    radial-gradient(circle at 82% 8%, rgba(139, 92, 246, 0.07), transparent 24rem),
+    var(--app-bg);
+}
+
+:root[data-theme='dark'] header[class*="sticky"] {
+  background: rgba(17, 24, 39, 0.96) !important;
+  border-color: var(--app-border) !important;
+}
+
+:root[data-theme='dark'] aside[class*="lg:sticky"],
+:root[data-theme='dark'] aside[class*="lg:flex"] {
+  background:
+    linear-gradient(180deg, rgba(17, 24, 39, 0.99), rgba(11, 16, 32, 0.99)) !important;
+  border-color: var(--app-border) !important;
+}
+
+:root[data-theme='dark'] nav[class*="fixed"][class*="backdrop-blur"] {
+  background: rgba(17, 24, 39, 0.96) !important;
+  border-color: var(--app-border) !important;
 }
 
 @media (max-width: 639px) {

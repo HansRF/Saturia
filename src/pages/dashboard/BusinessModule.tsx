@@ -495,7 +495,7 @@ export function BusinessModule({
                     {customers.map((c) => (
                       <tr key={c.id}>
                         <td className="px-4 py-3 font-semibold text-[#171329]">{c.name}</td>
-                        <td className="px-4 py-3 text-xs text-[#77748A]">{c.company || '—'}</td>
+                        <td className="px-4 py-3 text-xs text-[#77748A]">{c.company || 'Belum tersedia'}</td>
                         <td className="px-4 py-3 text-xs text-[#77748A]">
                           {c.email} · {c.phone}
                         </td>

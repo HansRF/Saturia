@@ -555,7 +555,7 @@ export function ProductivityModule({
                         </td>
                         <td className="px-4 py-3 text-xs text-[#171329]">{PRIORITY_LABELS[t.priority]}</td>
                         <td className="px-4 py-3 text-xs text-[#77748A]">{memberName(t.assigneeId)}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-[#77748A] tabular-nums">{t.dueDate || '—'}</td>
+                        <td className="px-4 py-3 font-mono text-xs text-[#77748A] tabular-nums">{t.dueDate || 'Belum tersedia'}</td>
                         <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">{t.loggedMinutes} mnt</td>
                         <td className="px-4 py-3 text-right">
                           {canWriteTasks && (
