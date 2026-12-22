@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { apiFetch } from './api.ts';
 
 const CHANNEL_NAME = 'saturia-data-sync';
 
@@ -25,44 +26,64 @@ export function useRealtimeRefresh(
     let channel: BroadcastChannel | null = null;
     let stopped = false;
     let requestRunning = false;
+    let lastRevision: string | null = null;
+    let initialSyncDone = false;
 
-    const runRefresh = () => {
+    const runRefresh = async (force = false) => {
       if (stopped || document.visibilityState !== 'visible' || requestRunning) return;
       requestRunning = true;
-      Promise.resolve(refresh()).finally(() => {
+      try {
+        if (!workspaceId) {
+          await refresh();
+          return;
+        }
+        const sync = await apiFetch<{ revision: string }>(
+          `/api/workspaces/${workspaceId}/data-version`,
+        );
+        if (force || !initialSyncDone || sync.revision !== lastRevision) {
+          initialSyncDone = true;
+          lastRevision = sync.revision;
+          await refresh();
+        }
+      } finally {
         requestRunning = false;
-      });
+      }
+    };
+
+    const runRefreshWithoutWait = (force = false) => {
+      void runRefresh(force);
     };
 
     const handleLocalChange = (event: Event) => {
       const detail = (event as CustomEvent<{ workspaceId?: string }>).detail;
       if (!detail?.workspaceId || !workspaceId || detail.workspaceId === workspaceId) {
-        runRefresh();
+        runRefreshWithoutWait(true);
       }
     };
 
     window.addEventListener('saturia:data-change', handleLocalChange);
-    window.addEventListener('focus', runRefresh);
-    document.addEventListener('visibilitychange', runRefresh);
+    window.addEventListener('focus', handleLocalChange);
+    document.addEventListener('visibilitychange', handleLocalChange);
 
     if ('BroadcastChannel' in window) {
       channel = new BroadcastChannel(CHANNEL_NAME);
       channel.onmessage = (event) => {
         const detail = event.data as { workspaceId?: string } | undefined;
         if (!detail?.workspaceId || !workspaceId || detail.workspaceId === workspaceId) {
-          runRefresh();
+          runRefreshWithoutWait(false);
         }
       };
     }
 
-    const intervalId = window.setInterval(runRefresh, intervalMs);
+    runRefreshWithoutWait(false);
+    const intervalId = window.setInterval(() => runRefreshWithoutWait(false), intervalMs);
 
     return () => {
       stopped = true;
       window.clearInterval(intervalId);
       window.removeEventListener('saturia:data-change', handleLocalChange);
-      window.removeEventListener('focus', runRefresh);
-      document.removeEventListener('visibilitychange', runRefresh);
+      window.removeEventListener('focus', runRefreshWithoutWait);
+      document.removeEventListener('visibilitychange', runRefreshWithoutWait);
       channel?.close();
     };
   }, [refresh, workspaceId, intervalMs]);
