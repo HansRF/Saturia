@@ -96,26 +96,6 @@ export function FinanceModule({
 
   useRealtimeRefresh(loadFinance, workspace.id);
 
-  useEffect(() => {
-    let cancelled = false;
-    const syncFinance = () => {
-      if (!cancelled && document.visibilityState === 'visible') {
-        void loadFinance();
-      }
-    };
-
-    const intervalId = window.setInterval(syncFinance, 10000);
-    window.addEventListener('focus', syncFinance);
-    document.addEventListener('visibilitychange', syncFinance);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', syncFinance);
-      document.removeEventListener('visibilitychange', syncFinance);
-    };
-  }, [loadFinance]);
-
   const handleCreateTxn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (txnSubmitLock.current) return;

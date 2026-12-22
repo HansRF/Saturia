@@ -31,7 +31,6 @@ export function AnalyticsModule({
   const [error, setError] = useState<string | null>(null);
 
   const loadAnalytics = useCallback(async () => {
-    setLoading(true);
     setError(null);
     const params = new URLSearchParams({ range });
     if (range === 'custom' && fromDate) {

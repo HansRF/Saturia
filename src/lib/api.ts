@@ -36,6 +36,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     ...init,
     headers,
     credentials: 'include',
+    cache: 'no-store',
   });
 
   const text = await res.text();
@@ -58,11 +59,18 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
   if (init.method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(init.method.toUpperCase())) {
     if (typeof window !== 'undefined') {
+      const match = path.match(/\/workspaces\/([^/]+)/);
+      const workspaceId = match?.[1];
       window.dispatchEvent(
         new CustomEvent('saturia:data-change', {
-          detail: { changedAt: Date.now() },
+          detail: { workspaceId, changedAt: Date.now() },
         }),
       );
+      if ('BroadcastChannel' in window) {
+        const channel = new BroadcastChannel('saturia-data-sync');
+        channel.postMessage({ workspaceId, changedAt: Date.now() });
+        channel.close();
+      }
     }
   }
 

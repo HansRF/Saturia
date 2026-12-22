@@ -19,16 +19,19 @@ export function broadcastDataChange(workspaceId?: string) {
 export function useRealtimeRefresh(
   refresh: () => void | Promise<void>,
   workspaceId?: string,
-  intervalMs = 10000,
+  intervalMs = 3000,
 ) {
   useEffect(() => {
     let channel: BroadcastChannel | null = null;
     let stopped = false;
+    let requestRunning = false;
 
     const runRefresh = () => {
-      if (!stopped && document.visibilityState === 'visible') {
-        void refresh();
-      }
+      if (stopped || document.visibilityState !== 'visible' || requestRunning) return;
+      requestRunning = true;
+      Promise.resolve(refresh()).finally(() => {
+        requestRunning = false;
+      });
     };
 
     const handleLocalChange = (event: Event) => {
