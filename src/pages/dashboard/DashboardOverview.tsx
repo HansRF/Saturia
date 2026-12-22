@@ -81,6 +81,28 @@ export function DashboardOverview({
     };
   }, [workspace.id]);
 
+  useEffect(() => {
+    let active = true;
+    const refreshDashboard = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const res = await apiFetch<DashboardPayload>(`/api/workspaces/${workspace.id}/dashboard`);
+        if (active) setData(res);
+      } catch {
+        // Keep the last successful dashboard snapshot if a background refresh fails.
+      }
+    };
+    const intervalId = window.setInterval(refreshDashboard, 10000);
+    window.addEventListener('focus', refreshDashboard);
+    document.addEventListener('visibilitychange', refreshDashboard);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshDashboard);
+      document.removeEventListener('visibilitychange', refreshDashboard);
+    };
+  }, [workspace.id]);
+
   if (loading) {
     return (
       <div className="space-y-6">

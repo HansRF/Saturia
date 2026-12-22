@@ -367,7 +367,7 @@ const FAQS = [
     a: 'Ya, semua tingkat dapat digunakan tanpa biaya. Batas workspace dan jumlah anggota berbeda agar paketnya sesuai dengan kebutuhan usaha Anda.',
   },
   {
-    q: 'Mengapa SATURIA tidak difokuskan sebagai platform jual-beli / e-commerce?',
+    q: 'Mengapa SATURIA tidak difokuskan sebagai platform jual beli / e-commerce?',
     a: 'SATURIA berfokus pada pekerjaan di dalam usaha atau organisasi Anda: tugas, stok, operasional, dan pencatatan keuangan.',
   },
   {
