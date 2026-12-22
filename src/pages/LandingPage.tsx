@@ -112,7 +112,7 @@ const SCALE_CASE_STUDIES: ScaleCaseStudy[] = [
     badge: 'Skala 2 · Usaha Berkembang & Produksi',
     headline: 'Menghubungkan alur permintaan kerja langsung ke stok gudang dan anggaran tim.',
     painPoint:
-      'Saat volume kerja naik, tim produksi, gudang, dan keuangan sering berbeda catatan—mengakibatkan selisih stok dan keterlambatan kirim.',
+      'Saat volume kerja naik, tim produksi, gudang, dan keuangan sering berbeda catatan sehingga terjadi selisih stok dan keterlambatan kirim.',
     mechanism:
       'Pembuatan atau pembaruan pesanan kerja langsung mengurangi stok secara atomik, membuat buku besar pergerakan barang, dan membukukan kas saat selesai.',
     outcomeSummary: 'Sinkronisasi real-time antara tim operasional, pemasok, dan bagian keuangan.',
@@ -166,7 +166,7 @@ const SCALE_CASE_STUDIES: ScaleCaseStudy[] = [
     badge: 'Skala 3 · Multi-Cabang & Rantai Pasok',
     headline: 'Mengorkestrasi banyak unit kerja dengan kontrol peran ketat dalam satu akun.',
     painPoint:
-      'Usaha skala besar rentan terhadap kebocoran hak akses—staf gudang dapat mengubah laporan kas atau cabang sulit diawasi serentak.',
+      'Usaha skala besar rentan terhadap kebocoran hak akses, staf gudang dapat mengubah laporan kas, atau cabang sulit diawasi serentak.',
     mechanism:
       'Arsitektur Satu Akun Banyak Workspace dengan RBAC server-side memisahkan hak akses Pemilik, Manajer, Keuangan, dan Staf Inventaris.',
     outcomeSummary: 'Satu pimpinan dapat memantau banyak unit usaha dengan isolasi data yang aman.',
@@ -620,7 +620,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
               <div className="pt-4 border-t border-[#EDE9FE] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#77748A]">
                 <span>Satu Akun · Banyak Workspace</span>
                 <span aria-hidden="true">·</span>
-                <span>Bukan Platform Jual-Beli</span>
+                <span>Bukan Platform Jual Beli</span>
                 <span aria-hidden="true">·</span>
                 <span>4 Skala Kapabilitas Gratis Terbuka</span>
               </div>
@@ -711,14 +711,14 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
               <div className="rounded-3xl border border-white/15 bg-white/[0.05] p-6">
                 <p className="text-xs font-medium text-purple-100/75">Pengguna aktif</p>
                 <p className="mt-2 font-display text-4xl font-extrabold text-white tabular-nums">
-                  {publicStats?.activeUsers.toLocaleString('id-ID') ?? '—'}
+                  {publicStats?.activeUsers.toLocaleString('id-ID') ?? 'Belum tersedia'}
                 </p>
                 <p className="mt-1 text-xs text-purple-100/65">Akun yang dapat menggunakan SATURIA</p>
               </div>
               <div className="rounded-3xl border border-white/15 bg-white/[0.05] p-6">
                 <p className="text-xs font-medium text-purple-100/75">Workspace aktif</p>
                 <p className="mt-2 font-display text-4xl font-extrabold text-[#FB923C] tabular-nums">
-                  {publicStats?.activeWorkspaces.toLocaleString('id-ID') ?? '—'}
+                  {publicStats?.activeWorkspaces.toLocaleString('id-ID') ?? 'Belum tersedia'}
                 </p>
                 <p className="mt-1 text-xs text-purple-100/65">Ruang kerja yang sedang dikelola pengguna</p>
               </div>
@@ -736,7 +736,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
               Semua pekerjaan penting tertata dalam satu tempat.
             </h2>
             <p className="mt-3 text-base text-[#77748A]">
-              Setiap modul dirancang untuk menyederhanakan kerja harian—tanpa bahasa teknis yang membingungkan dan tanpa fitur komersial yang mengganggu fokus tim.
+              Setiap modul dirancang untuk menyederhanakan kerja harian tanpa bahasa teknis yang membingungkan dan tanpa fitur komersial yang mengganggu fokus tim.
             </p>
           </RevealBlock>
 
@@ -1039,7 +1039,7 @@ export function LandingPage({ onNavigateAuth, onEnterApp, isAuthenticated }: Lan
             <p>
               SATURIA menerapkan isolasi data antar-workspace secara ketat. Transaksi kas, daftar pemasok, dan tugas internal hanya dapat diakses oleh anggota terautentikasi sesuai peran pada workspace terkait.
             </p>
-            <p>Kata sandi diacak dengan salt dan di-hash di server menggunakan scrypt sebelum disimpan.</p>
+            <p>Kata sandi diacak dengan salt dan diolah dengan hash di server menggunakan scrypt sebelum disimpan.</p>
           </div>
         ) : (
           <div className="space-y-3 text-sm text-[#77748A] leading-relaxed">

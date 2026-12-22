@@ -294,7 +294,7 @@ export function FinanceModule({
                       </span>
                     </td>
                     <td className="px-4 py-3 font-medium text-[#171329]">{t.category}</td>
-                    <td className="px-4 py-3 text-xs text-[#77748A]">{t.description || '—'}</td>
+                    <td className="px-4 py-3 text-xs text-[#77748A]">{t.description || 'Belum tersedia'}</td>
                     <td className="px-4 py-3 text-xs text-[#77748A]">{t.accountName}</td>
                     <td
                       className={`px-4 py-3 text-right font-mono font-bold tabular-nums ${

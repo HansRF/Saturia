@@ -91,7 +91,7 @@ export function InventoryModule({
     return true;
   });
 
-  const supplierName = (id: string | null) => data.suppliers.find((s) => s.id === id)?.name ?? '—';
+  const supplierName = (id: string | null) => data.suppliers.find((s) => s.id === id)?.name ?? 'Belum tersedia';
 
   const movementLabels: Record<string, string> = {
     stock_in: 'Stok Masuk',
@@ -304,8 +304,8 @@ export function InventoryModule({
                 onChange={(e) => setMType(e.target.value as 'stock_in' | 'stock_out' | 'adjustment')}
                 className="w-full rounded-xl border border-[#EDE9FE] bg-white px-3 py-2 text-sm"
               >
-                <option value="stock_in">Stok Masuk (+)</option>
-                <option value="stock_out">Stok Keluar (-)</option>
+                <option value="stock_in">Stok Masuk</option>
+                <option value="stock_out">Stok Keluar</option>
                 <option value="adjustment">Penyesuaian Jumlah Pasti</option>
               </select>
             </div>
