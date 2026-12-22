@@ -114,6 +114,8 @@ export function registerApiRoutes(app: Express) {
       const token = createDemoSession();
       const now = new Date();
       await mutateStore((db) => {
+        const storedDemoUser = db.users.find((user) => user.id === 'usr_demo_01');
+        if (storedDemoUser) storedDemoUser.plan = 'enterprise';
         db.sessions = db.sessions.filter((session) => Date.parse(session.expiresAt) > now.getTime());
         db.sessions.push({
           token,
