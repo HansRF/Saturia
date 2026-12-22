@@ -2115,6 +2115,31 @@ export function registerApiRoutes(app: Express) {
     res.status(201).json(result);
   });
 
+  router.get('/workspaces/:wid/data-version', requireAuth, requireWorkspaceMember, async (req: AuthedRequest, res) => {
+    const db = await readStore();
+    const wid = req.workspace!.id;
+    const state = [
+      db.transactions.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, createdAt: item.createdAt })),
+      db.budgets.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, category: item.category, limitAmount: item.limitAmount, period: item.period, createdAt: item.createdAt })),
+      db.receivablesPayables.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, kind: item.kind, amount: item.amount, status: item.status, dueDate: item.dueDate, createdAt: item.createdAt })),
+      db.tasks.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, status: item.status, title: item.title, assigneeId: item.assigneeId, dueDate: item.dueDate })),
+      db.projects.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, status: item.status, name: item.name, deadline: item.deadline })),
+      db.goals.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, current: item.current, target: item.target, title: item.title })),
+      db.timeEntries.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, minutes: item.minutes, startedAt: item.startedAt, endedAt: item.endedAt })),
+      db.products.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, name: item.name, stock: item.stock, price: item.price })),
+      db.orders.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, status: item.status, totalAmount: item.totalAmount })),
+      db.customers.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, name: item.name, email: item.email })),
+      db.suppliers.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, name: item.name, leadTimeDays: item.leadTimeDays })),
+      db.stockMovements.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, type: item.type, quantity: item.quantity, createdAt: item.createdAt })),
+      db.workspaceMembers.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, role: item.role, userId: item.userId })),
+      db.invitations.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, email: item.email, role: item.role })),
+      db.notifications.filter((item) => item.workspaceId === wid).map((item) => ({ id: item.id, read: item.read })),
+    ];
+    const revision = crypto.createHash('sha256').update(JSON.stringify(state)).digest('hex');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ revision });
+  });
+
   // =========================================================================
   // FINANCIAL MANAGEMENT MODULE
   // =========================================================================

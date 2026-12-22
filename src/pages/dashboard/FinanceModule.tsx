@@ -75,14 +75,16 @@ export function FinanceModule({
   const [deleteTxnTarget, setDeleteTxnTarget] = useState<FinancialTransaction | null>(null);
   const [deleteBudgetTarget, setDeleteBudgetTarget] = useState<(Budget & { spent: number }) | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const financeLoadVersion = useRef(0);
 
   const canWrite = workspace.permissions.includes('finance:write');
 
   const loadFinance = useCallback(async () => {
+    const version = ++financeLoadVersion.current;
     setError(null);
     try {
       const res = await apiFetch<FinancePayload>(`/api/workspaces/${workspace.id}/finance`);
-      setData(res);
+      if (version === financeLoadVersion.current) setData(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat catatan keuangan.');
     } finally {

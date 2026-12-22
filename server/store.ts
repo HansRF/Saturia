@@ -878,7 +878,7 @@ function createInitialSeed(): SaturiaDatabase {
 export { createInitialSeed };
 
 export async function readStore(): Promise<SaturiaDatabase> {
-  return dbRead();
+  return dbRead({ fresh: true });
 }
 
 export async function ensureDemoData(): Promise<void> {

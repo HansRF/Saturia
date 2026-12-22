@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -62,12 +62,14 @@ export function DashboardOverview({
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const dashboardLoadVersion = useRef(0);
 
   const loadDashboard = useCallback(async () => {
+    const version = ++dashboardLoadVersion.current;
     setError(null);
     try {
       const res = await apiFetch<DashboardPayload>(`/api/workspaces/${workspace.id}/dashboard`);
-      setData(res);
+      if (version === dashboardLoadVersion.current) setData(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat dasbor.');
     } finally {
