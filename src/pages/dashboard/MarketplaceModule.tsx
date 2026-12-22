@@ -132,7 +132,7 @@ export function MarketplaceModule({
         <div>
           <h1 className="font-display text-2xl font-bold text-[#171329]">Jejaring Kolaborasi & Direktori Mitra</h1>
           <p className="text-sm text-[#77748A]">
-            Kemitraan rantai pasok bahan baku, pengadaan kolektif antar-UMKM, dan pendampingan teknis instansi — bukan etalase jual-beli ritel.
+            Kemitraan rantai pasok bahan baku, pengadaan kolektif antar-UMKM, dan pendampingan teknis instansi bukan etalase jual-beli ritel.
           </p>
         </div>
 
