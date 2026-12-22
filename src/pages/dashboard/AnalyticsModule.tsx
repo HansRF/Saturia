@@ -279,8 +279,9 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
                 <p className="font-display text-lg font-bold text-[#6D28D9]">{formatIDR(data.financeSummary.net)}</p>
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <BarComparisonChart
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+              <div className="xl:col-span-5">
+                <BarComparisonChart
                 data={[
                   {
                     label: 'Periode ini',
@@ -290,8 +291,9 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
                     secondaryName: 'Pengeluaran',
                   },
                 ]}
-              />
-              <div>
+                />
+              </div>
+              <div className="min-w-0 xl:col-span-7">
                 <p className="mb-2 text-xs font-bold text-[#77748A]">Arus Kas Bersih Bulanan</p>
                 <CashFlowLineChart
                   data={(data.monthlyFinance ?? []).map((month) => ({

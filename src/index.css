@@ -159,6 +159,34 @@
   color-scheme: dark;
 }
 
+:root[data-theme='dark'] .cash-grid-line {
+  stroke: #263449;
+}
+
+:root[data-theme='dark'] .cash-axis-label {
+  fill: #A7B0C0;
+}
+
+:root[data-theme='dark'] .cash-tooltip {
+  fill: #080D1A;
+  stroke: #263449;
+  stroke-width: 1;
+}
+
+:root[data-theme='light'] .cash-grid-line {
+  stroke: #E5E7EB;
+}
+
+:root[data-theme='light'] .cash-axis-label {
+  fill: #77748A;
+}
+
+@media (max-width: 639px) {
+  .cash-axis-label {
+    font-size: 9px;
+  }
+}
+
 @media (min-width: 1024px) {
   aside[class*="lg:sticky"] {
     box-shadow: 10px 0 40px rgba(0, 0, 0, 0.12);
