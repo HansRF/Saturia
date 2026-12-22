@@ -3,6 +3,7 @@ import { Calendar, Heart, Megaphone, MessageSquare, Plus, Users } from 'lucide-r
 import { apiFetch } from '../../lib/api.ts';
 import type { Community, CommunityEvent, CommunityPost, WorkspaceSummary } from '../../types/saturia.ts';
 import { ModalDialog } from '../../components/MotionPrimitives.tsx';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 
 export function CommunityModule({ workspace }: { workspace: WorkspaceSummary }) {
   const [communities, setCommunities] = useState<Community[]>([]);
@@ -59,6 +60,8 @@ export function CommunityModule({ workspace }: { workspace: WorkspaceSummary }) 
   useEffect(() => {
     loadCommunities();
   }, [loadCommunities]);
+
+  useRealtimeRefresh(loadCommunities, workspace.id);
 
   useEffect(() => {
     if (selected) loadFeed(selected.id);

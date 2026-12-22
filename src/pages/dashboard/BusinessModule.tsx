@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, Package, Plus, ShoppingCart, Trash2, Truck, Users } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
+import { useRealtimeRefresh } from '../../lib/realtime.ts';
 import type {
   BusinessProfile,
   Customer,
@@ -121,6 +122,8 @@ export function BusinessModule({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useRealtimeRefresh(loadData, workspace.id);
 
   const openNewProduct = () => {
     setEditingProd(null);
