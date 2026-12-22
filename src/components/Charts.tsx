@@ -90,66 +90,187 @@ export function CashFlowLineChart({
     );
   }
 
-  const width = 460;
-  const height = 160;
-  const padX = 24;
-  const padY = 20;
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const width = 640;
+  const height = 260;
+  const padLeft = 58;
+  const padRight = 18;
+  const padTop = 18;
+  const padBottom = 42;
   const vals = data.map((d) => d.value);
-  const minVal = Math.min(0, ...vals);
-  const maxVal = Math.max(10, ...vals);
+  const rawMin = Math.min(0, ...vals);
+  const rawMax = Math.max(10, ...vals);
+  const padding = Math.max(10, (rawMax - rawMin) * 0.12);
+  const minVal = rawMin - padding;
+  const maxVal = rawMax + padding;
   const span = Math.max(1, maxVal - minVal);
 
   const points = data.map((d, idx) => {
-    const x = data.length === 1 ? width / 2 : padX + (idx / (data.length - 1)) * (width - padX * 2);
-    const y = height - padY - ((d.value - minVal) / span) * (height - padY * 2);
+    const chartWidth = width - padLeft - padRight;
+    const chartHeight = height - padTop - padBottom;
+    const x = data.length === 1 ? padLeft + chartWidth / 2 : padLeft + (idx / (data.length - 1)) * chartWidth;
+    const y = padTop + chartHeight - ((d.value - minVal) / span) * chartHeight;
     return { x, y, ...d };
   });
 
   const polyline = points.map((p) => `${p.x},${p.y}`).join(' ');
-  const area = `${points[0].x},${height - padY} ${polyline} ${points[points.length - 1].x},${height - padY}`;
-  const yZero = height - padY - ((0 - minVal) / span) * (height - padY * 2);
+  const chartBottom = height - padBottom;
+  const area = data.length === 1
+    ? `${points[0].x - 8},${chartBottom} ${points[0].x + 8},${chartBottom} ${points[0].x + 8},${points[0].y} ${points[0].x - 8},${points[0].y}`
+    : `${points[0].x},${chartBottom} ${polyline} ${points[points.length - 1].x},${chartBottom}`;
+  const yTicks = Array.from({ length: 5 }, (_, idx) => {
+    const ratio = idx / 4;
+    const value = minVal + span * (1 - ratio);
+    const y = padTop + ((height - padTop - padBottom) * ratio);
+    return { value, y };
+  });
 
   return (
-    <div className="space-y-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full overflow-visible" role="img" aria-label="Grafik garis arus kas bersih bulanan">
+    <div className="relative space-y-2">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-[300px] w-full overflow-visible sm:h-[340px] lg:h-[380px]"
+        role="img"
+        aria-label="Grafik garis arus kas bersih bulanan"
+        onMouseLeave={() => setHoverIdx(null)}
+      >
         <defs>
           <linearGradient id="saturiaCashArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.30" />
+            <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.02" />
           </linearGradient>
+          <filter id="saturiaPointShadow" x="-100%" y="-100%" width="300%" height="300%">
+            <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#6D28D9" floodOpacity="0.28" />
+          </filter>
         </defs>
-        {[0, 1, 2, 3].map((line) => {
-          const y = padY + ((height - padY * 2) / 3) * line;
-          return <line key={line} x1={padX} y1={y} x2={width - padX} y2={y} stroke="#EDE9FE" strokeWidth="1" />;
-        })}
-        <line x1={padX} y1={yZero} x2={width - padX} y2={yZero} stroke="#A78BFA" strokeWidth="1" strokeDasharray="5 5" />
-        <polygon points={area} fill="url(#saturiaCashArea)" />
+
+        {yTicks.map((tick, idx) => (
+          <g key={`y-${idx}`}>
+            <line
+              x1={padLeft}
+              y1={tick.y}
+              x2={width - padRight}
+              y2={tick.y}
+              className="cash-grid-line"
+              stroke="#E5E7EB"
+              strokeWidth="1"
+            />
+            <text
+              x={padLeft - 10}
+              y={tick.y + 4}
+              textAnchor="end"
+              className="cash-axis-label"
+              fill="#8A8799"
+              fontSize="11"
+            >
+              {tick.value === 0 ? '0' : formatIDR(Math.round(tick.value))}
+            </text>
+          </g>
+        ))}
+
+        {points.map((point, idx) => (
+          <g key={`x-${point.label}`}>
+            <text
+              x={point.x}
+              y={height - 12}
+              textAnchor="middle"
+              className="cash-axis-label"
+              fill="#8A8799"
+              fontSize="11"
+            >
+              {point.label}
+            </text>
+            <rect
+              x={point.x - Math.max(18, (width - padLeft - padRight) / Math.max(1, points.length) / 2)}
+              y={padTop}
+              width={Math.max(36, (width - padLeft - padRight) / Math.max(1, points.length))}
+              height={height - padTop - padBottom}
+              fill="transparent"
+              onMouseEnter={() => setHoverIdx(idx)}
+            />
+          </g>
+        ))}
+
         {points.length === 1 ? (
           <line
-            x1={padX}
+            x1={padLeft}
             y1={points[0].y}
-            x2={width - padX}
+            x2={width - padRight}
             y2={points[0].y}
-            stroke="#6D28D9"
-            strokeWidth="3"
+            stroke="#7C3AED"
+            strokeWidth="3.5"
             strokeLinecap="round"
           />
         ) : (
-          <polyline fill="none" stroke="#6D28D9" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={polyline} />
+          <>
+            <polygon points={area} fill="url(#saturiaCashArea)" />
+            <polyline
+              fill="none"
+              stroke="#7C3AED"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={polyline}
+            />
+          </>
         )}
-        {points.map((p) => (
-          <g key={p.label}>
-            <circle cx={p.x} cy={p.y} r="4.5" fill="#F97316" stroke="#FFFFFF" strokeWidth="2" />
+
+        {points.map((point, idx) => (
+          <g key={`point-${point.label}`}>
+            {hoverIdx === idx && (
+              <line
+                x1={point.x}
+                y1={padTop}
+                x2={point.x}
+                y2={chartBottom}
+                stroke="#F5C542"
+                strokeWidth="1.5"
+                strokeDasharray="4 5"
+              />
+            )}
+            <circle
+              cx={point.x}
+              cy={point.y}
+              r={hoverIdx === idx ? 7 : 5}
+              fill="#F97316"
+              stroke="#FFFFFF"
+              strokeWidth="3"
+              filter="url(#saturiaPointShadow)"
+            />
+            {hoverIdx === idx && (
+              <g>
+                <rect
+                  x={Math.min(width - 172, Math.max(padLeft, point.x - 78))}
+                  y={Math.max(padTop, point.y - 58)}
+                  width="156"
+                  height="42"
+                  rx="10"
+                  className="cash-tooltip"
+                  fill="#171329"
+                />
+                <text
+                  x={Math.min(width - 164, Math.max(padLeft + 8, point.x - 70))}
+                  y={Math.max(padTop + 16, point.y - 42)}
+                  fill="#FFFFFF"
+                  fontSize="10"
+                  fontWeight="700"
+                >
+                  {point.label}
+                </text>
+                <text
+                  x={Math.min(width - 164, Math.max(padLeft + 8, point.x - 70))}
+                  y={Math.max(padTop + 30, point.y - 28)}
+                  fill="#F5C542"
+                  fontSize="11"
+                  fontWeight="800"
+                >
+                  {formatIDR(point.value)}
+                </text>
+              </g>
+            )}
           </g>
         ))}
       </svg>
-      <div className="flex items-center justify-between px-2 text-xs font-mono text-[#77748A] tabular-nums">
-        {points.map((p) => (
-          <span key={p.label}>
-            {p.label}: {formatIDR(p.value)}
-          </span>
-        ))}
-      </div>
     </div>
   );
 }
