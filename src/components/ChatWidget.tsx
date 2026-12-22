@@ -203,7 +203,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
           role="dialog"
           aria-label={`Asisten AI ${BOT_NAME}`}
           style={posVar}
-          className="fixed bottom-[88px] left-3 right-3 z-50 flex h-[min(68vh,560px)] flex-col overflow-hidden rounded-[24px] border border-[#E9E5F5] bg-white shadow-2xl shadow-purple-900/20 sm:bottom-5 sm:left-[var(--chat-left)] sm:right-auto sm:h-[min(85vh,560px)] sm:w-[390px]"
+          className="fixed bottom-[88px] left-3 right-3 z-50 flex h-[min(68vh,560px)] flex-col overflow-hidden rounded-[24px] border border-[#DDD6FE] bg-white text-[#171329] shadow-2xl shadow-purple-900/20 dark:border-[#35304A] dark:bg-[#111827] dark:text-[#F8FAFC] sm:bottom-5 sm:left-[var(--chat-left)] sm:right-auto sm:h-[min(85vh,560px)] sm:w-[390px]"
         >
           <header className="flex items-center justify-between gap-3 bg-[#6D28D9] px-4 py-3 text-white">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -238,10 +238,10 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
             </div>
           </header>
 
-          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF9FF] px-4 py-4">
+          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF9FF] px-4 py-4 dark:bg-[#0B1020]">
             {messages.length === 0 && (
               <div className="space-y-3">
-                <p className="rounded-xl bg-white px-3 py-2.5 text-sm text-[#3B0764] shadow-sm">
+                <p className="rounded-xl bg-white px-3 py-2.5 text-sm font-medium text-[#3B0764] shadow-sm dark:bg-[#191F31] dark:text-[#F8FAFC]">
                   Halo, aku {BOT_NAME}! Aku bisa membaca ringkasan data workspace kamu (tugas, stok, pesanan, keuangan
                   sesuai izin perananmu) dan menjawab pertanyaan seputar SATURIA.
                 </p>
@@ -251,7 +251,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
                       key={s}
                       type="button"
                       onClick={() => send(s)}
-                      className="rounded-full border border-[#DDD6FE] bg-white px-3 py-1.5 text-xs font-medium text-[#6D28D9] hover:bg-[#F5F3FF]"
+                      className="rounded-full border border-[#DDD6FE] bg-white px-3 py-1.5 text-xs font-semibold text-[#6D28D9] hover:bg-[#F5F3FF] dark:border-[#4C4568] dark:bg-[#191F31] dark:text-[#DDD6FE] dark:hover:bg-[#252D4A]"
                     >
                       {s}
                     </button>
@@ -268,7 +268,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
                       ? 'rounded-br-md bg-[#6D28D9] text-white'
                       : m.error
                         ? 'rounded-bl-md border border-red-200 bg-red-50 text-red-700'
-                        : 'rounded-bl-md bg-white text-[#3B0764] shadow-sm'
+                        : 'rounded-bl-md bg-white text-[#3B0764] shadow-sm dark:bg-[#191F31] dark:text-[#F8FAFC]'
                   }`}
                 >
                   {m.content}
@@ -278,7 +278,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
 
             {loading && (
               <div className="flex justify-start">
-                <p className="rounded-2xl rounded-bl-md bg-white px-3.5 py-2.5 text-sm text-[#77748A] shadow-sm">
+                <p className="rounded-2xl rounded-bl-md bg-white px-3.5 py-2.5 text-sm text-[#77748A] shadow-sm dark:bg-[#191F31] dark:text-[#C4B5FD]">
                   {BOT_NAME} sedang berpikir...
                 </p>
               </div>
@@ -291,7 +291,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
               e.preventDefault();
               void send(input);
             }}
-            className="border-t border-[#E9E5F5] bg-white p-3"
+            className="border-t border-[#E9E5F5] bg-white p-3 dark:border-[#263449] dark:bg-[#111827]"
           >
             <div className="flex items-end gap-2">
               <textarea
@@ -307,7 +307,7 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
                 rows={1}
                 placeholder="Tulis pertanyaan..."
                 aria-label="Pesan untuk asisten AI"
-                className="max-h-28 min-h-[40px] flex-1 resize-none rounded-xl border border-[#DDD6FE] px-3 py-2 text-sm text-[#3B0764] outline-none focus:border-[#6D28D9] focus:ring-2 focus:ring-purple-200"
+                className="max-h-28 min-h-[40px] flex-1 resize-none rounded-xl border border-[#DDD6FE] px-3 py-2 text-sm text-[#3B0764] outline-none placeholder:text-[#77748A] focus:border-[#6D28D9] focus:ring-2 focus:ring-purple-200 dark:border-[#4C4568] dark:bg-[#191F31] dark:text-[#F8FAFC] dark:placeholder:text-[#A7B0C0] dark:focus:border-[#A78BFA] dark:focus:ring-[#4C1D95]"
               />
               <button
                 type="submit"
@@ -318,10 +318,6 @@ export function ChatWidget({ workspaceId, workspaceName }: ChatWidgetProps) {
                 <Send className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-2 text-[10px] leading-snug text-[#77748A]">
-              Jawaban AI bisa keliru, periksa angka penting di modul terkait. Ringkasan data workspace dikirim ke layanan
-              Google Gemini untuk menjawab.
-            </p>
           </form>
         </section>
       )}
